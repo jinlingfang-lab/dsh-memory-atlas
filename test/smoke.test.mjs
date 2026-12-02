@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,12 +8,24 @@ import { resolveOptions } from '../lib/config.js';
 import { addRow, inspectRows, markStale, readRows, renderMarkdown, searchRows } from '../lib/store.js';
 import { buildInjection, measureInjection } from '../lib/inject.js';
 import { closeEvent, listEvents, logEvent } from '../lib/events.js';
-import { runEventLoop } from '../lib/loop.js';
+import { buildEpisodes, isNoise, terms } from '../lib/noise.js';
+import { discardPending, filePending, intake, listPending, pendingHint } from '../lib/digest.js';
 import { importChainRows, readChainRecords } from '../lib/adapters/chain.js';
 import { runDoctor } from '../lib/doctor.js';
 
 const tempDir = () => mkdtempSync(join(tmpdir(), 'dmk-'));
 const locOf = (opts) => ({ indexFile: opts.indexFile, storeFile: opts.storeFile });
+
+/** 写一个 chain 形态的片段库：judgement 以「片段：」开头。 */
+const writeFragments = (path, texts, startHour = 12) => {
+  const rows = texts.map((text, i) => JSON.stringify({
+    id: `c_${i}`,
+    ts: `2026-12-02T${String(startHour).padStart(2, '0')}:${String(i * 3).padStart(2, '0')}:00.000Z`,
+    judgement: text.startsWith('片段：') ? text : `片段：${text}`,
+    tags: ['海马体'],
+  }));
+  writeFileSync(path, `${rows.join('\n')}\n`, 'utf8');
+};
 
 test('配置：默认落在 DSH_HOME/memory，显式配置优先', () => {
   const home = tempDir();
@@ -21,6 +33,8 @@ test('配置：默认落在 DSH_HOME/memory，显式配置优先', () => {
   assert.equal(a.memoryDir, join(home, 'memory'));
   assert.equal(a.indexFile, join(home, 'memory', 'index.md'));
   assert.equal(a.storeFile, join(home, 'memory', 'index.jsonl'));
+  assert.equal(a.digestMode, 'agent');
+  assert.equal(a.digestEvery, 5);
 
   const custom = resolveOptions({ memoryDir: join(home, 'x'), chainFile: false }, { DSH_HOME: home });
   assert.equal(custom.memoryDir, join(home, 'x'));
@@ -78,6 +92,45 @@ test('注入：行数与字符双预算', () => {
   assert.equal(m.totalRows, 6);
 });
 
+test('注入：待归档提示只在有候选时出现', () => {
+  const dir = tempDir();
+  const opts = resolveOptions({ memoryDir: dir }, { DSH_HOME: dir });
+  const loc = locOf(opts);
+  assert.equal(pendingHint(opts), '', '没有候选时不该有提示');
+
+  addRow(loc, { word: '索引', summary: '地图协议', source: 'mem:1' });
+  const chainFile = join(dir, 'chains.jsonl');
+  const opts2 = resolveOptions({ memoryDir: dir, chainFile }, { DSH_HOME: dir });
+  writeFragments(chainFile, [
+    '今天在改索引插件，先补覆盖',
+    '索引插件这版还要补覆盖，顺便把三套 ID 互链',
+    '好的收到',
+    '嗯嗯',
+    '哈哈哈',
+    '索引插件后面每五轮做一次事件分类',
+  ]);
+  intake(opts2);
+  const hint = pendingHint(opts2);
+  assert.match(hint, /待归档 1 组/);
+  const text = buildInjection(loc, opts2, { hint });
+  assert.match(text, /event_digest/);
+});
+
+test('文档结构：一句闲聊进不了候选，成团的进队列', () => {
+  assert.equal(isNoise('片段：好的'), true);
+  assert.equal(isNoise('片段：嗯嗯'), true);
+  assert.equal(isNoise('片段：今天在改索引插件，先补覆盖'), false);
+  assert.ok(terms('今天在改索引插件，先补覆盖').includes('索引插件') || terms('今天在改索引插件，先补覆盖').length > 0);
+
+  const eps = buildEpisodes([
+    { ts: '2026-12-02T10:00:00.000Z', text: '片段：索引插件先补覆盖' },
+    { ts: '2026-12-02T10:05:00.000Z', text: '片段：索引插件再把三套 ID 互链' },
+    { ts: '2026-12-02T14:00:00.000Z', text: '片段：晚饭吃了牛肉面' },
+  ]);
+  assert.ok(eps.episodes.length >= 2, '隔了四小时要断开');
+  assert.equal(eps.noise, 0);
+});
+
 test('chain 导入：只取有效记录，跑两次不重复', () => {
   const dir = tempDir();
   const opts = resolveOptions({ memoryDir: dir }, { DSH_HOME: dir });
@@ -113,30 +166,78 @@ test('事件卡：同标题追加、可关闭、可列举', () => {
   assert.equal(listEvents(eventDir)[0].state, 'closed');
 });
 
-test('自动成卡：攒够片段写卡并落一行指针', () => {
+const EVENT_TALK = [
+  '今天在改索引插件，先补覆盖',
+  '索引插件这版还要补覆盖，顺便把三套 ID 互链',
+  '好的收到',
+  '嗯嗯',
+  '哈哈哈',
+  '索引插件后面每五轮做一次事件分类',
+];
+
+test('归档（agent）：闲聊被筛掉，只产候选，不自动写卡', () => {
   const dir = tempDir();
   const chainFile = join(dir, 'chains.jsonl');
-  const opts = resolveOptions({ memoryDir: dir, loopEvery: 5, chainFile }, { DSH_HOME: dir });
+  const opts = resolveOptions({ memoryDir: dir, chainFile }, { DSH_HOME: dir });
   const loc = locOf(opts);
+  writeFragments(chainFile, EVENT_TALK);
 
-  const rows = [];
-  for (let i = 0; i < 5; i += 1) {
-    rows.push(JSON.stringify({
-      id: `c_${i}`,
-      ts: `2026-12-02T1${i}:00:00.000Z`,
-      judgement: `片段：第 ${i} 段，今天在改索引插件`,
-      tags: ['海马体'],
-    }));
-  }
-  writeFileSync(chainFile, `${rows.join('\n')}\n`, 'utf8');
+  const r = intake(opts);
+  assert.equal(r.noise, 3, `噪声应被筛掉 3 段，实际 ${r.noise}`);
+  assert.equal(r.filed, 0, 'agent 模式不自动写卡');
+  assert.ok(r.created >= 1, '至少要产出一组候选');
+  assert.equal(readRows(loc).length, 0, '候选不进索引');
+  assert.equal(listPending(opts).length, r.created);
 
-  const r = runEventLoop({ loc, opts });
-  assert.equal(r.cards, 1);
-  assert.equal(r.fragments, 5);
+  // 攒不够就不动：把 lastTs 前面的片段删掉，只剩 1 段
+  writeFragments(chainFile, ['只剩一段索引插件的内容'], 20);
+  const again = intake(opts);
+  assert.equal(again.pendingGate, true, '一段不该触发归档');
+});
+
+test('归档（agent）：确认候选 → 写卡 + 落一行指针', () => {
+  const dir = tempDir();
+  const chainFile = join(dir, 'chains.jsonl');
+  const opts = resolveOptions({ memoryDir: dir, chainFile }, { DSH_HOME: dir });
+  const loc = locOf(opts);
+  writeFragments(chainFile, EVENT_TALK);
+  intake(opts);
+
+  const cand = listPending(opts)[0];
+  assert.ok(cand, '应该有候选');
+  const res = filePending(opts, loc, { id: cand.id, title: '记忆索引协议改造', line: '补覆盖并把三套 ID 互链' });
+  assert.equal(existsSync(res.card), true);
   assert.equal(readRows(loc).length, 1);
-  const card = listEvents(opts.eventDir)[0];
-  assert.ok(card);
-  assert.equal(card.lines, 5);
+  assert.match(readRows(loc)[0].source, /^event:/);
+  assert.equal(readRows(loc)[0].word, '记忆索引协议改造');
+  assert.equal(listPending(opts).length, 0, '确认后不应再挂起');
+  assert.equal(pendingHint(opts), '');
+});
+
+test('归档（agent）：可以丢掉不值得记的候选', () => {
+  const dir = tempDir();
+  const chainFile = join(dir, 'chains.jsonl');
+  const opts = resolveOptions({ memoryDir: dir, chainFile }, { DSH_HOME: dir });
+  writeFragments(chainFile, EVENT_TALK);
+  intake(opts);
+  const cand = listPending(opts)[0];
+  const r = discardPending(opts, cand.id);
+  assert.equal(r.dropped, true);
+  assert.equal(listPending(opts).length, 0);
+  assert.equal(readRows(locOf(opts)).length, 0, '丢掉的候选不该留索引');
+});
+
+test('归档（rules）：没有模型也能直接成卡', () => {
+  const dir = tempDir();
+  const chainFile = join(dir, 'chains.jsonl');
+  const opts = resolveOptions({ memoryDir: dir, chainFile, digestMode: 'rules' }, { DSH_HOME: dir });
+  const loc = locOf(opts);
+  writeFragments(chainFile, EVENT_TALK);
+  const r = intake(opts);
+  assert.ok(r.filed >= 1, 'rules 模式应直接写卡');
+  assert.equal(readRows(loc).length, r.filed);
+  assert.ok(listEvents(opts.eventDir).length >= 1);
+  assert.equal(listPending(opts).length, 0, 'rules 模式不产候选');
 });
 
 test('自检：空目录没有 FAIL', () => {

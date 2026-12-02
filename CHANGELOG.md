@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.0 — 2026-12-02
+
+把"攒够片段按天并卡"重做成**事件级归档**：闲聊不进候选，一件事一组，确认后才成卡。
+
+### 新增
+- `lib/noise.js`：闲聊判定（纯应答 / 寒暄 / 太短 / 纯标点）、二元组抽词、
+  90 分钟 + 话题重合的断句聚团、成团判定（至少出现两次的主题）。
+- `lib/digest.js`：候选队列 `pending.jsonl`、`intake` 幂等归档、`filePending` / `discardPending`、
+  7 天清理与 50 条上限。
+- 工具 `event_digest`（看候选与样本）、`event_file`（改标题/一句话后成卡并补索引）、
+  `event_discard`（丢掉候选）。
+- 注入尾部一行"待归档 N 组"提示，只在有候选时出现。
+- 配置 `digestMode`（`agent` / `rules` / `off`）与 `digestEvery`；旧 `loopEvery` 仍兼容。
+- 测试覆盖：噪声过滤、断句、候选幂等、确认成卡、丢弃、`rules` 直接成卡。
+
+### 变更
+- 默认行为从"自动写卡"改为"只产候选"：卡片有 `event_file` 才落盘，避免错卡污染长期地图。
+- 移除 `lib/loop.js`，其按天并卡逻辑被 `noise.js + digest.js` 取代。
+- `memory_doctor` 的"自动成卡状态"改为"片段归档"，提示语跟随 `digestEvery`。
+
+### 说明
+- 没有片段源（`chainFile: false` 或未装 chain）时归档不跑，其余功能不受影响。
+
 ## 0.1.0 — 2026-12-02
 
 产品化首版：从个人机器上的 `dsh-indexer` 抽出可发布的地图层。

@@ -6,4 +6,5 @@
       name: dsh-memory-map
       config:
         autoIndex: true
-        loopEvery: 5
+        digestMode: agent
+        digestEvery: 5

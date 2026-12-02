@@ -1,6 +1,6 @@
 {
   "name": "dsh-memory-map",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Memory map for DeepSeek Harness: a pointer index plus event cards that keep long-term memory findable without stuffing it into every prompt.",
   "keywords": [
     "dsh",
@@ -9,7 +9,8 @@
     "memory",
     "index",
     "event-card",
-    "retrieval"
+    "retrieval",
+    "digest"
   ],
   "license": "MIT",
   "type": "module",
@@ -36,7 +37,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "check": "node --check lib/index.js && node --check lib/config.js && node --check lib/store.js && node --check lib/events.js && node --check lib/loop.js && node --check lib/inject.js && node --check lib/doctor.js && node --check lib/adapters/chain.js",
+    "check": "node --check lib/index.js && node --check lib/config.js && node --check lib/store.js && node --check lib/events.js && node --check lib/noise.js && node --check lib/digest.js && node --check lib/inject.js && node --check lib/doctor.js && node --check lib/adapters/chain.js",
     "test": "node --test",
     "doctor": "node bin/doctor.mjs"
   },
