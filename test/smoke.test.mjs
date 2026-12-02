@@ -435,7 +435,7 @@ test('双语：注入、索引表头、自检报告跟着语言走', () => {
   assert.match(zhText, /## 记忆索引/);
   assert.match(zhText, /·计划/);
   assert.match(enText, /## Memory map/);
-  assert.match(enText, /·plan/);
+  assert.match(enText, /· plan/);
   assert.notEqual(zhText, enText);
 
   renderMarkdown(loc, 'en');
