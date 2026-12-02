@@ -379,6 +379,19 @@ test('设置页：schema 可选，没有 schemastery 也不影响加载', async 
   assert.equal(opts.digestMode, 'rules');
 });
 
+test('时间词不进标题和标签', () => {
+  const r = condense([{ ts: '2026-12-02T09:00:00.000Z', text: '片段：下个星期我要做一个项目，先把方案写出来' }]);
+  const c = r.candidates[0];
+  assert.ok(c, '带锚的事要成候选');
+  assert.notEqual(c.title, '下个星期', '标题不能被时间词占掉');
+  assert.equal(c.topics.includes('做项目'), true, '短语优先当标签');
+  assert.equal(c.topics.some((t) => /星期|礼拜|个星/.test(t)), false, `标签里还有时间碎片：${c.topics.join('/')}`);
+
+  const dinner = condense([{ ts: '2026-11-20T10:00:00.000Z', text: '片段：上个月和朋友出去吃饭，聊了很久' }]).candidates[0];
+  assert.equal(dinner.title, '出去吃饭');
+  assert.equal(dinner.topics[0], '出去吃饭', '短语该排第一个标签');
+});
+
 test('自检：空目录没有 FAIL', () => {
   const dir = tempDir();
   const opts = resolveOptions({ memoryDir: dir, chainFile: false }, { DSH_HOME: dir });
