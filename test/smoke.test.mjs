@@ -95,13 +95,13 @@ test('注入：行数与字符双预算', () => {
 
 test('注入：待归档提示只在有候选时出现', () => {
   const dir = tempDir();
-  const opts = resolveOptions({ memoryDir: dir }, { DSH_HOME: dir });
+  const opts = resolveOptions({ memoryDir: dir, language: 'zh' }, { DSH_HOME: dir });
   const loc = locOf(opts);
   assert.equal(pendingHint(opts), '', '没有候选时不该有提示');
 
   addRow(loc, { word: '索引', summary: '地图协议', source: 'mem:1' });
   const chainFile = join(dir, 'chains.jsonl');
-  const opts2 = resolveOptions({ memoryDir: dir, chainFile }, { DSH_HOME: dir });
+  const opts2 = resolveOptions({ memoryDir: dir, chainFile, language: 'zh' }, { DSH_HOME: dir });
   writeFragments(chainFile, [
     '今天在改索引插件，先补覆盖',
     '索引插件这版还要补覆盖，顺便把三套 ID 互链',
