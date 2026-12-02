@@ -8,7 +8,7 @@ import { resolveOptions } from '../lib/config.js';
 import { addRow, inspectRows, markStale, readRows, renderMarkdown, searchRows } from '../lib/store.js';
 import { buildInjection, measureInjection } from '../lib/inject.js';
 import { closeEvent, listEvents, logEvent } from '../lib/events.js';
-import { buildEpisodes, isNoise, terms } from '../lib/noise.js';
+import { buildEpisodes, condense, isNoise, parseWhen, terms } from '../lib/noise.js';
 import { discardPending, filePending, intake, listPending, pendingHint } from '../lib/digest.js';
 import { importChainRows, readChainRecords } from '../lib/adapters/chain.js';
 import { runDoctor } from '../lib/doctor.js';
@@ -238,6 +238,62 @@ test('归档（rules）：没有模型也能直接成卡', () => {
   assert.equal(readRows(loc).length, r.filed);
   assert.ok(listEvents(opts.eventDir).length >= 1);
   assert.equal(listPending(opts).length, 0, 'rules 模式不产候选');
+});
+
+test('时间锚：上个月 / 下周 / 明天 落成具体日期', () => {
+  const ts = '2026-12-02T10:00:00.000Z'; // 周三
+  const last = parseWhen('上个月和朋友出去吃饭', ts);
+  assert.equal(last.date, '2026-11-01');
+  assert.equal(last.kind, 'past');
+
+  const next = parseWhen('下个星期我要做个项目', ts);
+  assert.equal(next.date, '2026-12-07', '下周一是 12-07');
+  assert.equal(next.kind, 'future');
+
+  assert.equal(parseWhen('明天下午见', ts).date, '2026-12-03');
+  assert.equal(parseWhen('11月5号体检', ts).date, '2026-11-05');
+});
+
+test('情绪只表达态度：不进地图', () => {
+  const ts = '2026-12-02T10:00:00.000Z';
+  assert.equal(isNoise('片段：澜姐晚安，萌的呀', ts), true, '纯情绪该丢');
+  assert.equal(isNoise('片段：好嘟！澜姐辛苦啦~', ts), true, '撒娇该丢');
+  assert.equal(isNoise('片段：上个月和朋友出去吃饭', ts), false, '带事件的话要留');
+});
+
+test('事件粒度：单条带时间锚也能成候选，且能分出计划', () => {
+  const past = condense([{ ts: '2026-12-02T10:00:00.000Z', text: '片段：上个月和朋友出去吃饭' }]);
+  assert.equal(past.candidates.length, 1, '一句带锚的事不该漏');
+  assert.equal(past.candidates[0].type, '事件');
+  assert.equal(past.candidates[0].when, '上个月');
+  assert.equal(past.candidates[0].whenDate, '2026-11-01');
+
+  const future = condense([{ ts: '2026-12-02T10:00:00.000Z', text: '片段：下个星期我要做一个项目，先把方案写出来' }]);
+  assert.equal(future.candidates.length, 1);
+  assert.equal(future.candidates[0].type, '计划');
+  assert.equal(future.candidates[0].when, '下个星期');
+});
+
+test('归档产物：卡头带类型与时间，索引日期用事件日期', () => {
+  const dir = tempDir();
+  const chainFile = join(dir, 'chains.jsonl');
+  const opts = resolveOptions({ memoryDir: dir, chainFile }, { DSH_HOME: dir });
+  const loc = locOf(opts);
+  writeFragments(chainFile, ['下个星期我要做一个项目，先把方案写出来']);
+  intake(opts, { force: true });
+
+  const cand = listPending(opts)[0];
+  assert.ok(cand);
+  const res = filePending(opts, loc, { id: cand.id, title: '论文项目准备' });
+  const card = readFileSync(res.card, 'utf8');
+  assert.match(card, /类型: 计划/);
+  assert.match(card, /时间: 下个星期/);
+  assert.match(card, /标签: /, '卡上要留标签，卡名起歪了还能按标签找');
+  assert.match(card, /- 2026-12-02 /, '时间线用原话日期');
+
+  const row = readRows(loc)[0];
+  assert.equal(row.date, '2026-12-07', '索引日期应是计划日');
+  assert.equal(row.kind, 'plan');
 });
 
 test('自检：空目录没有 FAIL', () => {

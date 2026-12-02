@@ -1,6 +1,6 @@
 {
   "name": "dsh-memory-map",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Memory map for DeepSeek Harness: a pointer index plus event cards that keep long-term memory findable without stuffing it into every prompt.",
   "keywords": [
     "dsh",
