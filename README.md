@@ -116,6 +116,8 @@ pnpm add dsh-memory-map
 
 Then paste the same `- insert:` block into `cordis.patch.yml` and restart DSH. Plugin inventory changes are not hot-loaded.
 
+**After upgrading, quit DSH completely and start a new session.** The tool catalog is a per-session snapshot: a session that was already open keeps the old parameter list, so new tools such as `index_remove` or `event_digest(rescan)` will not appear there.
+
 ## Configuration
 
 Every path defaults under `$DSH_HOME/memory` (`DSH_HOME` defaults to `~/.dsh`); there is **no absolute path in the code**.

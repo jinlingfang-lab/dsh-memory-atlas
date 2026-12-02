@@ -16,6 +16,7 @@ import { readPending, intake } from '../lib/digest.js';
 import { logEvent } from '../lib/events.js';
 import { parseWhen } from '../lib/noise.js';
 import { localDay, localMonth } from '../lib/time.js';
+import { dict } from '../lib/i18n.js';
 import { apply } from '../lib/index.js';
 
 const tempDir = () => mkdtempSync(join(tmpdir(), 'dmm-reg-'));
@@ -237,6 +238,26 @@ test('P2-3 index_remove：按词精确删行，地图跟着重渲染', async () 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/* ---------------- 文案：两套语言必须一一对齐 ---------------- */
+
+test('i18n：zh/en 键位一一对应，英文表里不夹中文', () => {
+  const zh = dict('zh');
+  const en = dict('en');
+  const zhKeys = Object.keys(zh).sort();
+  const enKeys = Object.keys(en).sort();
+  assert.deepEqual(zhKeys, enKeys, '中英键位不一致，界面会露出英文或键名');
+  const cjk = enKeys.filter((k) => /[\u4e00-\u9fff]/.test(en[k]));
+  assert.deepEqual(cjk, [], '英文表里有中文值');
+
+  // merged 的前提是"句子或出处变了"；文案不能再写 dup 的条件（同词同句同出处）。
+  assert.ok(!en['tool.add.merged'].includes('same word, line and source'));
+  assert.ok(zh['tool.add.merged'].includes('同词'));
+  assert.ok(!zh['tool.add.merged'].includes('同词同句同出处'));
+  // index_import 只吃 source="chain"，别把它当 event_digest 推荐 session/auto。
+  assert.ok(!en['tool.import.chainMissing'].includes('source="session"'));
+  assert.ok(zh['tool.import.chainMissing']);
 });
 
 /* ---------------- P2-7：长标题不撞名 ---------------- */

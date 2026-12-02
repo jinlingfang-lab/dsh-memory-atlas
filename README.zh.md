@@ -149,6 +149,9 @@ pnpm add dsh-memory-map
 
 然后把上面那段 `- insert:` 原样贴进 `cordis.patch.yml`，重启 DSH。插件清单变更不热加载。
 
+**升级后请完全退出 DSH 再新开一个会话。** 工具目录是会话级快照：已经在跑的会话还是旧参数表，
+`index_remove`、`event_digest(rescan)` 这些新工具不会补进去，容易误以为没装上。
+
 ## 配置
 
 所有路径默认都在 `$DSH_HOME/memory`（`DSH_HOME` 缺省为 `~/.dsh`），代码里**没有任何绝对路径**。
