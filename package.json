@@ -1,0 +1,56 @@
+{
+  "name": "dsh-memory-kit",
+  "version": "0.1.0",
+  "description": "Memory map for DeepSeek Harness: a pointer index plus event cards that keep long-term memory findable without stuffing it into every prompt.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "memory",
+    "index",
+    "event-card",
+    "retrieval"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./doctor": "./lib/doctor.js",
+    "./config": "./lib/config.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "dsh-memory-doctor": "./bin/doctor.mjs"
+  },
+  "files": [
+    "lib",
+    "bin",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "docs"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node --check lib/index.js && node --check lib/config.js && node --check lib/store.js && node --check lib/events.js && node --check lib/loop.js && node --check lib/inject.js && node --check lib/doctor.js && node --check lib/adapters/chain.js",
+    "test": "node --test",
+    "doctor": "node bin/doctor.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CHANGE-ME/dsh-memory-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/CHANGE-ME/dsh-memory-kit/issues"
+  },
+  "homepage": "https://github.com/CHANGE-ME/dsh-memory-kit#readme",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
