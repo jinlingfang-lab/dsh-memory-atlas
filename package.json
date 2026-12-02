@@ -1,7 +1,8 @@
 {
   "name": "dsh-memory-map",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "A memory map for DeepSeek Harness: a few dozen pointer rows injected each turn, plus one event card per real event, plan or project. Local files only; no vectors, no API calls.",
+  "icon": "icon.svg",
   "author": "jinlingfang-lab",
   "keywords": [
     "dsh",
@@ -20,6 +21,10 @@
     ".": "./lib/index.js",
     "./doctor": "./lib/doctor.js",
     "./config": "./lib/config.js",
+    "./i18n": "./lib/i18n.js",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -28,8 +33,11 @@
   "files": [
     "lib",
     "bin",
+    "locale",
+    "icon.svg",
     "cordis.patch.yml",
     "README.md",
+    "README.zh.md",
     "LICENSE",
     "CHANGELOG.md",
     "docs"

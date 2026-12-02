@@ -11,7 +11,8 @@ import { closeEvent, listEvents, logEvent, matchCards } from '../lib/events.js';
 import { buildEpisodes, condense, isNoise, parseWhen, terms } from '../lib/noise.js';
 import { discardPending, filePending, intake, listPending, pendingHint } from '../lib/digest.js';
 import { importChainRows, readChainRecords } from '../lib/adapters/chain.js';
-import { runDoctor } from '../lib/doctor.js';
+import { runDoctor, formatReport } from '../lib/doctor.js';
+import { detectSystemLang, makeT, resolveLangDetail } from '../lib/i18n.js';
 
 const tempDir = () => mkdtempSync(join(tmpdir(), 'dmk-'));
 const locOf = (opts) => ({ indexFile: opts.indexFile, storeFile: opts.storeFile });
@@ -72,7 +73,7 @@ test('渲染与失效：文件没了标 stale，前缀 ID 不体检', () => {
   assert.equal(rows.find((r) => r.word === '笔记').stale, true);
   assert.equal(rows.find((r) => r.word === '判断').stale, false);
 
-  const n = renderMarkdown(loc);
+  const n = renderMarkdown(loc, 'zh');
   assert.equal(n, 2);
   assert.match(readFileSync(opts.indexFile, 'utf8'), /记忆索引/);
 });
@@ -399,4 +400,70 @@ test('自检：空目录没有 FAIL', () => {
   assert.equal(r.counts.fail, 0, JSON.stringify(r.checks.filter((c) => c.level === 'fail')));
   assert.ok(r.checks.length >= 10);
   rmSync(dir, { recursive: true, force: true });
+});
+
+/* ---------------- 双语 ---------------- */
+
+test('语言：配置 > 环境变量 > 系统区域', () => {
+  assert.equal(resolveLangDetail('en', { LANG: 'zh_CN.UTF-8' }).lang, 'en');
+  assert.equal(resolveLangDetail('en', { LANG: 'zh_CN.UTF-8' }).source, 'config');
+  assert.equal(resolveLangDetail('zh', { LC_ALL: 'en_US.UTF-8' }).lang, 'zh');
+  assert.equal(resolveLangDetail('auto', { LANG: 'zh_CN.UTF-8' }).lang, 'zh');
+  assert.equal(resolveLangDetail('', { LC_ALL: 'en_US.UTF-8' }).lang, 'en');
+  assert.equal(resolveLangDetail('auto', { LANG: 'zh_CN.UTF-8' }).source, 'env');
+  assert.ok(['zh', 'en'].includes(detectSystemLang({})));
+
+  const zh = resolveOptions(
+    { memoryDir: tempDir(), language: 'zh' },
+    { DSH_HOME: tempDir(), LANG: 'en_US.UTF-8' },
+  );
+  assert.equal(zh.lang, 'zh', '显式配置要压过环境变量');
+  const auto = resolveOptions({ memoryDir: tempDir() }, { DSH_HOME: tempDir(), DSH_MEMORY_LANG: 'en' });
+  assert.equal(auto.lang, 'en');
+  assert.equal(auto.langSource, 'env');
+});
+
+test('双语：注入、索引表头、自检报告跟着语言走', () => {
+  const dir = tempDir();
+  const zhOpts = resolveOptions({ memoryDir: dir, language: 'zh', chainFile: false }, { DSH_HOME: dir });
+  const enOpts = resolveOptions({ memoryDir: dir, language: 'en', chainFile: false }, { DSH_HOME: dir });
+  const loc = locOf(zhOpts);
+
+  addRow(loc, { word: '高铁票', summary: '12 月 20 日回苏州', source: 'mem:1', kind: 'plan', category: '生活' });
+  const zhText = buildInjection(loc, zhOpts, { preface: '前言' });
+  const enText = buildInjection(loc, enOpts, { preface: 'PRE' });
+  assert.match(zhText, /## 记忆索引/);
+  assert.match(zhText, /·计划/);
+  assert.match(enText, /## Memory map/);
+  assert.match(enText, /·plan/);
+  assert.notEqual(zhText, enText);
+
+  renderMarkdown(loc, 'en');
+  assert.match(readFileSync(zhOpts.indexFile, 'utf8'), /^# Memory map/m);
+  renderMarkdown(loc, 'zh');
+  assert.match(readFileSync(zhOpts.indexFile, 'utf8'), /^# 记忆索引/m);
+
+  const zhReport = formatReport(runDoctor(zhOpts));
+  const enReport = formatReport(runDoctor(enOpts));
+  assert.match(zhReport, /结果：/);
+  assert.match(enReport, /^Result: /m);
+  assert.match(enReport, /Language: en/);
+  assert.notEqual(zhReport, enReport);
+});
+
+test('双语：插件页的 locale 清单齐全，少一项页面就空白', () => {
+  const root = new URL('../', import.meta.url);
+  const en = JSON.parse(readFileSync(new URL('locale/en.json', root), 'utf8'));
+  const zh = JSON.parse(readFileSync(new URL('locale/zh.json', root), 'utf8'));
+  assert.equal(typeof en.meta.title, 'string');
+  assert.equal(typeof en.meta.description, 'string');
+  assert.equal(typeof zh.meta.title, 'string');
+  assert.equal(zh.meta.detail.endsWith('.md'), true);
+  const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  assert.ok(pkg.exports['./locale/en.json'], 'exports 少一条，宿主就 resolve 不到');
+  assert.ok(pkg.exports['./locale/zh.json']);
+  assert.ok(pkg.files.includes('locale'));
+  assert.equal(makeT('en')('tool.none'), '(none)');
+  assert.equal(makeT('zh')('tool.none'), '（无）');
+  assert.equal(makeT('xx')('tool.none'), '(none)', '未知语言回落到英文');
 });

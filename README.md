@@ -1,107 +1,83 @@
 # dsh-memory-map
 
-> 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的记忆**地图**。
-> 一行一条指针：词 / 一句话 / 出处。它不存正文，只回答「这件事记在哪」。
+> A **map** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) memory.
+> One pointer per row: a word, a one-liner, and where the full record lives. It never stores the body — it only answers "where is this kept".
 
-大多数"记忆插件"的做法是：把记得的东西全塞进系统提示。东西一多，上下文就爆；一旦压缩，理由先丢。
-这个包换一种做法——**平时只带一张几十行的地图，需要细节时按指针去取**。
+Most memory plugins paste everything they remember into the system prompt. The prompt then blows up, and once it is compacted the reasons go first. This package takes the other path: **carry a few-dozen-row map every turn, and open the source only when you need the detail**.
 
-## 它解决什么
+中文说明见 [README.zh.md](README.zh.md)。
 
-| 痛点 | 这里的做法 |
+## What it fixes
+
+| Pain | What this does |
 |---|---|
-| 上下文一压缩，"上次为什么这么定"就没了 | 判断留在原来的记忆库，这里只留一行指针，压不掉 |
-| 记得很多，真要用时一条也想不起来 | 每轮注入最近 30 天的地图；提到关键词就 `index_search` 按词找出处 |
-| 翻旧事要重读全部历史 | 先查地图 → 命中后按出处只读那一条，成本从 O(全部) 降到 O(一条) |
-| 不知道自己到底记了什么、哪条还准 | 索引是纯文本：能 grep、能 diff、能备份；失效指针会被标出来 |
+| Compaction eats "why we chose this last time" | The reasoning stays in your memory store; only a pointer row lives here, and pointers are cheap to keep |
+| You remember a lot, yet recall nothing when it matters | The last 30 days of the map are injected each turn; `index_search` finds the pointer by word |
+| Re-reading old history to find one thing | Map first, then open exactly one source — cost drops from O(everything) to O(one record) |
+| You do not know what you recorded, or which row is still true | The index is plain text: grep-able, diff-able, backup-able, and stale pointers are marked |
 
-**它是什么**：目录层、路由层、事件层。
-**它不是什么**：不是记忆库本身，不做语义判断、不做向量检索、不替你改写原文。这些留给 chain / mnemon 或你自己的后端。
+**What it is**: a directory layer, a routing layer, an event layer.
+**What it is not**: not a memory store, no vectors, no semantic judgement, no rewriting of your text. That stays with chain / mnemon or whatever backend you already use.
 
-## 结构
+## How fragments become event cards
 
-```
-你的一句话
-   │
-   ├─ 记忆库（chain / mnemon / 任意 JSONL）── 完整判断、依据、结论
-   │        ▲
-   │        │ 按出处取（chain:<id> / mem:<id> / event:<卡> / 文件路径）
-   │        │
-   └─ 地图（本包）── 每轮注入 ≤ 40 行 / ≤ 2600 字
-            │
-            └─ index_search：按词找到指针 → 再决定要不要展开原文
-```
+What matters is "one thing that happened", not "a day of chatting". Once installed with a fragment source, three steps:
 
-三件事各归各：**记忆库负责"是什么"，地图负责"在哪"，事件卡负责"这件事从头到尾发生了什么"**。
+1. **Filter** — pure acknowledgements ("ok", "yeah", "haha"), greetings, one-liners and punctuation-only fragments are dropped. **Pure emotion** (goodnight, hugs, mood words with no action and no time anchor) is dropped too — that belongs to persona material, not to the map.
+2. **Group** — split by a 90-minute gap, cluster by two or more shared keywords, so the same matter spread over several days still lands in one group.
+3. **Confirm** — a group never becomes a card by itself. It waits in `pending.jsonl`; the model reads the samples, gives it a specific title and one line, then calls `event_file` to write the card and the index row — or `event_discard` to skip it.
 
-## 片段怎么变成事件卡
+**An event does not need to be long.** One sentence that says "when + what" ("went out to dinner with a friend last month") is enough to become a candidate. Process chatter ("okay that's fixed now", "restarted it") is not collected even when it carries an action verb.
 
-聊天里真正值得留的是"一件事"，不是"今天说了很多话"。装好、有片段源之后，它按三步走：
+Every card carries three things so you can find it later:
 
-1. **筛**：纯应答（"好的""嗯嗯""哈哈哈"）、寒暄、太短、只有标点的片段直接丢掉；
-   **纯情绪**（"晚安""萌的呀""抱抱"这类只表态度、没有动作也没有时间的）也丢掉——那属于人格/情绪系统的原料，不进地图。
-2. **归并**：按 90 分钟断句、按两个以上共同关键词聚团；同一件事散在好几天也能并到一组。
-3. **确认**：一组候选不会自动变成卡，而是挂在 `pending.jsonl` 里，由模型读样本、
-   起一个具体标题、写一句话，再调 `event_file` 落卡并补一行索引——或者用 `event_discard` 丢掉。
+- `type`: `事件 event` (already happened) / `计划 plan` (to do later) / `项目 project` (spans several days);
+- `time`: "last month", "next week" is resolved against the fragment's own date into a concrete day (2026-11-01 / 2026-12-07). Plan cards are marked `·plan` in the injection and use the plan day as the index date, so they show up before they happen;
+- `tags`: 2–4 words. A badly named card is survivable; tags still find the same matter.
 
-**事件不要求"聊得多"**。一句话只要说清了"什么时候 + 做了什么"（比如"上个月和朋友出去吃饭"）
-就能成候选；反过来，"这样子改完""重启好啦"这种过程播报，哪怕带动作词也不收。
+Three modes (`digestMode`):
 
-每张卡带三样东西，方便以后找回来：
-
-- `类型`：`事件`（已经发生）/ `计划`（将来要做）/ `项目`（跨多个日子的长期事）；
-- `时间`：卡上写的"上个月""下周"会按片段自己的日期落成具体日（2026-11-01 / 2026-12-07），
-  计划卡在注入里会标 `·计划`，索引日期也用计划日，方便提前看到；
-- `标签`：2–4 个词。卡名起歪了不致命，按标签还能找到同一件事。
-
-这样做的原因：自动写卡一旦分类错，污染的是长期地图，修起来比漏记贵得多。
-代码只负责"这像不像一件事"，标题和结论留给当场读得懂上下文的那一方。
-
-三种模式（`digestMode`）：
-
-| 值 | 行为 | 适合谁 |
+| Value | Behaviour | For whom |
 |---|---|---|
-| `agent`（默认） | 只产候选，模型/人确认后成卡 | 想保证地图干净的人 |
-| `rules` | 直接成卡，标题取高频关键词 | 没人管、也要有卡可看的人 |
-| `off` | 完全关闭 | 只手动 `event_log` 的人 |
+| `agent` (default) | candidates only; a model or a human confirms before a card exists | people who want the map to stay clean |
+| `rules` | write cards by rule, title from frequent keywords | unattended setups that still want cards |
+| `off` | no automatic digest at all | manual `event_log` only |
 
-没有片段源（不装 chain、`chainFile: false`）时，归档自动不跑，其余功能照常。
+Without a fragment source (no chain, or `chainFile: false`) the digest simply does not run; everything else keeps working.
 
-### 同一件事别开第二张卡：`mergePolicy`
+### One matter, one card: `mergePolicy`
 
-聊"索引插件"可能起出"索引插件""索引补覆盖""记忆索引改造"三个名字，分散成三张卡，地图就废了。
-落卡前会先拿候选的**标题 + 标签**和已有卡比：
+Talking about "the index plugin" can produce three names — "index plugin", "index coverage", "memory index rework" — and three scattered cards ruin the map. Before filing, the candidate's **title + tags** are compared with existing cards:
 
-- 同名，或单标签候选命中同名标签 → 算**有把握**，直接并进那张卡（补一行时间线，索引词用旧卡名）；
-- 多标签候选必须同一张卡命中 ≥2 个标签才算有把握，避免一句话横跨两件事被硬并；
-- 打平（几张卡同分）永远不猜。
+- Same title, or a single-tag candidate hitting an existing tag → **confident**, append to that card (a timeline line, index word stays the old title);
+- A multi-tag candidate must hit ≥2 tags on the same card to count as confident, so one sentence spanning two matters is not force-merged;
+- A tie (several cards with the same score) is never guessed.
 
-有把握时怎么并、拿不准时怎么办，由 `mergePolicy` 决定：
+`mergePolicy` decides what happens when it is not confident:
 
-| 值 | 行为 | 适合谁 |
+| Value | Behaviour | For whom |
 |---|---|---|
-| `ask`（默认） | 拿不准就**挂起**，候选上带 `suggestCard`，由模型/人一句 `event_file(title=建议卡名)` 决定并还是新建 | 想让地图一直干净、不怕多问一句 |
-| `conservative` | 拿不准也**并进最相近的那张卡** | 宁可有几张卡糊在一起，也不要一地碎卡 |
+| `ask` (default) | **hold** the candidate, mark it with `suggestCard`, and let the model or a human decide with one `event_file(title=...)` | keeps the map clean, at the cost of one extra question |
+| `conservative` | **merge into the nearest card** anyway | prefer a few fuzzy cards over a pile of fragments |
 
-`conservative` 只影响弱命中 / 打平；连一个标签都没命中时仍按 `digestMode` 走（`rules` 建新卡，`agent` 挂起）。
-两种策略都会在追加到已关闭的卡时把它改回 `open`——有新进展就不该继续关着。
+`conservative` only affects weak hits and ties; with no tag hit at all it still follows `digestMode` (`rules` creates a card, `agent` holds). Both policies reopen a closed card when a line is appended — new progress should not stay closed.
 
-## 安装
+## Install
 
-### 方式一：本地目录（开发 / 自己用）
+### Local directory (development, or your own machine)
 
 ```bash
 cd ~/.dsh/plugins
-git clone <你的仓库> dsh-memory-map
+git clone https://github.com/jinlingfang-lab/dsh-memory-map.git
 ```
 
-在 profile 的 `package.json` 里加依赖：
+Add the dependency to the profile's `package.json`:
 
 ```json
 "dsh-memory-map": "file:C:/Users/<you>/.dsh/plugins/dsh-memory-map"
 ```
 
-在 profile 的 `cordis.patch.yml` 末尾加：
+Append this to the profile's `cordis.patch.yml`:
 
 ```yaml
 - insert:
@@ -114,108 +90,111 @@ git clone <你的仓库> dsh-memory-map
         mergePolicy: ask
 ```
 
-> 注意必须用 `- insert:` 包一层，直接写 `- id:` 会被当成"覆盖已有条目"，启动时报
-> `patch: entry "memory-index" not found`。
+> The `- insert:` wrapper is required. A bare `- id:` is read as an override of an existing entry and fails with `patch: entry "memory-index" not found`.
 
-### 方式二：npm
+### npm
 
 ```bash
 pnpm add dsh-memory-map
 ```
 
-然后把上面那段 `- insert:` 原样贴进 `cordis.patch.yml`，重启 DSH。插件清单变更不热加载。
+Then paste the same `- insert:` block into `cordis.patch.yml` and restart DSH. Plugin inventory changes are not hot-loaded.
 
-## 配置
+## Configuration
 
-所有路径默认都在 `$DSH_HOME/memory`（`DSH_HOME` 缺省为 `~/.dsh`），代码里**没有任何绝对路径**。
+Every path defaults under `$DSH_HOME/memory` (`DSH_HOME` defaults to `~/.dsh`); there is **no absolute path in the code**.
 
-| 键 | 默认 | 说明 |
+| Key | Default | Meaning |
 |---|---|---|
-| `memoryDir` | `$DSH_HOME/memory` | 数据根；也可用环境变量 `DSH_MEMORY_DIR` |
-| `indexFile` | `<memoryDir>/index.md` | 给人看的地图（渲染产物，别手改） |
-| `storeFile` | `<indexFile 换 .jsonl>` | 索引真身 |
-| `eventDir` | `<memoryDir>/events` | 事件卡，按月分目录 |
-| `chainFile` | `$DSH_HOME/memories/.chain-shared/chains.jsonl` | 可选观察源；`false` 关闭 |
-| `autoIndex` | `true` | 记忆库写入成功后自动补一行 |
-| `autoIndexTools` | `mnemon_remember` 等 3 个 | 想接别的后端就换成它的工具名 |
-| `removeTools` | `mnemon_forget` | 删除成功后同步删索引行 |
-| `digestMode` | `agent` | 归档模式：`agent` 只产候选 / `rules` 直接成卡 / `off` 关闭 |
-| `digestEvery` | `5` | 攒够几段片段归一次档；`0` 关闭 |
-| `mergePolicy` | `ask` | 拿不准时：`ask` 挂起等人确认 / `conservative` 并进最相近的卡 |
-| `injectMaxRows` | `40` | 每轮最多带几行 |
-| `injectMaxChars` | `2600` | 每轮最多带几个字符 |
-| `injectFreshDays` | `30` | 只带最近多少天的行 |
-| `categories` | `学习 / 生活 / 系统` | 事件类别，可换成你自己的 |
+| `memoryDir` | `$DSH_HOME/memory` | data root; `DSH_MEMORY_DIR` also works |
+| `indexFile` | `<memoryDir>/index.md` | the human-readable map (rendered; do not hand-edit) |
+| `storeFile` | same name, `.jsonl` | the real index |
+| `eventDir` | `<memoryDir>/events` | event cards, one folder per month |
+| `chainFile` | `$DSH_HOME/memories/.chain-shared/chains.jsonl` | optional fragment source; `false` disables |
+| `autoIndex` | `true` | add an index row after a memory write succeeds |
+| `autoIndexTools` | `mnemon_remember` and 2 more | point these at your own backend's tool names |
+| `removeTools` | `mnemon_forget` | drop the index row when a memory is deleted |
+| `digestMode` | `agent` | `agent` / `rules` / `off` |
+| `digestEvery` | `5` | digest after N useful fragments; `0` disables |
+| `mergePolicy` | `ask` | `ask` holds, `conservative` merges |
+| `language` | `auto` | `auto` follows the system language; `zh` / `en` force one |
+| `injectMaxRows` | `40` | rows per turn |
+| `injectMaxChars` | `2600` | character budget per turn |
+| `injectFreshDays` | `30` | only rows written in the last N days |
+| `categories` | `学习 / 生活 / 系统` | event categories, replace with your own |
 
-### 设置页（不用改文件）
+### Settings page (no file editing)
 
-装好 `@deepseek-ai/schemastery` 之后，插件会导出一个 `Config` schema，DSH 的插件设置页里
-直接出现这几项：`mergePolicy`（`ask` / `conservative` 二选一）、`digestMode`、
-`digestEvery`、注入行数与字符预算、`injectFreshDays`、`autoIndex`。
+With `@deepseek-ai/schemastery` installed, the plugin exports a `Config` schema and the DSH settings page shows these fields directly: `language`, `mergePolicy`, `digestMode`, `digestEvery`, injection rows and character budget, `injectFreshDays`, `autoIndex`.
 
-改完即时生效，不用重启：每轮注入前都会重新 `resolveOptions` 一次。
-没装 schemastery 也不会坏，只是没有表单，全部走默认值——自检的「设置页」一项会告诉你装没装。
+Changes apply without a restart: options are resolved again before every injection.
+Missing schemastery does no harm — the plugin runs on defaults, and the "settings page" check in the doctor tells you which case you are in.
 
-路径类参数故意**不放进表单**：它们跟机器绑定，换台电脑就失效，适合用 `DSH_HOME` / `DSH_MEMORY_DIR` 环境变量。
+Path-like keys are deliberately **not** in the form: they are machine-bound and break on the next computer, so use the `DSH_HOME` / `DSH_MEMORY_DIR` environment variables.
 
-## 工具
+## Language
 
-| 工具 | 作用 |
+Three layers, each with its own switch:
+
+1. **Plugin page** — DSH itself reads `locale/en.json` and `locale/zh.json` (`meta.title`, `meta.description`, `meta.detail`) and picks one by client language. Nothing to configure.
+2. **Settings form** — schemastery descriptions are `{ en, zh }` dictionaries; the host renders them in the client language.
+3. **Runtime text** — injected map, tool replies, doctor report, and the rendered `index.md` header. This one is ours: `language: auto` reads the system locale (`Intl.DateTimeFormat().resolvedOptions().locale`), `DSH_MEMORY_LANG` / `LC_ALL` / `LANG` can override it, and `zh` / `en` force it.
+
+Event card files keep the Chinese field labels (`类型:` / `标签:`) because they are data, not UI — an existing card must keep parsing after a language switch.
+
+## Tools
+
+| Tool | Purpose |
 |---|---|
-| `index_add` | 手动加一行：词、一句话、出处 |
-| `index_search` | 按词找指针，返回出处；不展开正文 |
-| `index_sync` | 重渲染 Markdown，并标出指向已不存在文件的失效行 |
-| `index_import` | 从 chain 风格的 JSONL 批量建行（`dryRun` 先看数量） |
-| `memory_doctor` | 自检：路径、权限、JSONL 完整性、重复词、失效、事件卡、注入体积 |
-| `event_log` / `event_close` / `event_list` | 一件事一张卡，时间线追加，可关闭 |
-| `event_digest` | 看归档候选：类型、时间锚、标签、一句话、几段原话样本，以及疑似已有卡 |
-| `event_file` | 确认一条候选 → 写事件卡 + 补一行索引（可改标题/类别/一句话/类型/时间/标签）；标题和已有卡同名就追加进那张 |
-| `event_discard` | 丢掉不值得记的候选 |
+| `index_add` | add one row: word, one-liner, source |
+| `index_search` | find pointers by word, return sources, do not expand |
+| `index_sync` | re-render Markdown, mark rows whose file no longer exists |
+| `index_import` | bulk-build rows from a chain-style JSONL (`dryRun` to count first) |
+| `memory_doctor` | self-check: paths, permissions, JSONL integrity, duplicate words, stale rows, event cards, injection size |
+| `event_log` / `event_close` / `event_list` | one card per matter, append to the timeline, close when done |
+| `event_digest` | review candidates: type, time anchor, tags, one-liner, samples, suspected existing card |
+| `event_file` | confirm one candidate → write the card + one index row (title/category/line/type/time/tags editable); same title appends |
+| `event_discard` | drop a candidate that is not worth a card |
 
-自带 `index_import` 的原因：大多数人第一次装的时候，记忆库里已经有几百条了。
-空地图没有意义，得先灌一次。
+`index_import` exists because most people already have hundreds of records when they first install. An empty map is useless — seed it once.
 
-## 自检
+## Self-check
 
 ```bash
 npx dsh-memory-doctor
-# 或：node bin/doctor.mjs --json
+# or: node bin/doctor.mjs --json
 ```
 
-输出十项 OK / WARN / FAIL。**只有 FAIL 才是不能用**；WARN 是"能用但有一环是断的"，比如
-路径写错、chain 源不存在、索引是空的、注入体积超预算。
+Eleven items report OK / WARN / FAIL. **Only FAIL means unusable**; WARN means it works but one link is broken — a wrong path, a missing chain source, an empty index, an injection over budget.
 
-也可以在会话里直接让它调 `memory_doctor`，不离开对话就能看到。
+You can also just ask the agent to call `memory_doctor` inside a session.
 
-## 和另外两个插件的关系
+## Relationship to the other two plugins
 
-- **dsh-chain**：只读它写出的 JSONL，按 `chain:<id>` 建指针；不 import、不改、不重发它的代码。
-  它升级了格式对不上，最多少几条索引，不会把插件搞崩。
-- **dsh-mnemon**：只监听它注册的工具名，写入成功后补一行；它是 npm 包，升级覆盖不影响本包。
-- 两个都可以不装：不装 chain 就没有片段归档（`digestMode` 自动失效），
-  不装 mnemon 就手动 `index_add`。地图本身照样能用。
+- **dsh-chain**: read-only. Its JSONL is read to build `chain:<id>` pointers; no import, no edit, no redistribution of its code. If it changes its format, you lose a few rows, not the plugin.
+- **dsh-mnemon**: only its registered tool names are watched, to add a row after a successful write. It is an npm package, so upgrading it does not touch this one.
+- Either can be absent: no chain means no digest (it degrades), no mnemon means manual `index_add`. The map keeps working.
 
-## 从 dsh-indexer 迁移
+## Migrating from dsh-indexer
 
-老版本的 `dsh-indexer` 是本包的前身，数据格式一致（JSONL 一行一条）。切换时：
+`dsh-indexer` is this package's predecessor and uses the same JSONL format. To switch:
 
-1. 配置里把 `indexFile` 指向原来的 `索引.md`，`storeFile` 指向 `索引.jsonl`；
-2. 从 profile 里删掉 `dsh-indexer` 的依赖和 patch 条目，换成 `dsh-memory-map`；
-3. 重启，跑一次 `memory_doctor` 看行数对不对。
+1. point `indexFile` at the old `索引.md` and `storeFile` at `索引.jsonl`;
+2. remove `dsh-indexer` from the profile dependencies and patch entries, add `dsh-memory-map`;
+3. restart, then run `memory_doctor` and check the row count.
 
-不要同时挂两个，否则同一张表会被两个进程各写一份。
+Do not mount both: two processes would write the same table.
 
-## 隐私
+## Privacy
 
-全部是本地文件：索引、事件卡、日志都在 `memoryDir` 下，没有网络请求，没有遥测。
-索引里只有"词 + 一句话 + 出处"，不外传原文——所以它可以放心进备份、进 git（如果你愿意）。
+Everything is a local file: index, event cards and logs live under `memoryDir`. No network calls, no telemetry. The index holds only "word + one line + source", never the body — so it is safe to back up, and safe to put in git if you want.
 
-## 状态
+## Status
 
-`0.3.4`：索引、注入、自动补行、事件卡、闲聊与情绪过滤、事件级候选归档（含时间锚 / 类型 / 标签）、
-并卡匹配与 `mergePolicy`、设置页（schema 驱动，改完即时生效）、chain 导入、自检可用。
-路线图见 [docs/DESIGN.md](docs/DESIGN.md) 末尾。
+`0.3.5`: index, injection, auto rows, event cards, chatter and emotion filtering, event-level digest (time anchor / type / tags), card matching with `mergePolicy`, settings page (schema-driven, applies live), chain import, self-check, and English/Chinese with system-language detection.
+
+Roadmap at the end of [docs/DESIGN.md](docs/DESIGN.md).
 
 ## License
 
-MIT。第三方说明见 [LICENSE](LICENSE)：本仓库不包含任何第三方插件代码。
+MIT. Third-party notes are in [LICENSE](LICENSE): this repository contains no third-party plugin code.

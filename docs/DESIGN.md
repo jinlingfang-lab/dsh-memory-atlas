@@ -175,10 +175,30 @@
 12. 已有卡 `记忆索引改造`（标签 `索引`），再喂"索引插件…"→ `ask` 下挂起且 `suggestCard` 指向旧卡；
     `conservative` 下并进旧卡、全库仍只有 1 张卡。
 
-## 11. 路线图
+## 11. 语言契约
+
+三层界面，三种机制，不混用：
+
+| 层 | 谁决定 | 实现 |
+|---|---|---|
+| 插件页标题 / 说明 / 长文 | DSH 客户端语言 | `locale/en.json`、`locale/zh.json` 的 `meta.title / description / detail`，宿主按语言链回退 |
+| 设置页字段说明 | 宿主语言 | schemastery `.description({ en, zh })`，读成 `descriptions` 字典 |
+| 注入、工具回显、自检、`index.md` 表头 | 本包 | `lib/i18n.js`：`makeT(lang)`，字典缺键回落英文 |
+
+语言判定顺序：`config.language`（`auto` / `zh` / `en`）> 环境变量 `DSH_MEMORY_LANG`、`LC_ALL`、`LANG` > 系统区域 `Intl.DateTimeFormat().resolvedOptions().locale`。只用 `Intl`，不读注册表、不调系统命令，三平台一致。
+
+两条硬约束：
+
+1. **数据不翻译**。事件卡里的 `类型:` / `标签:` / 状态值、索引里的词与一句话、卡片正文，全部保持写入时的原文。语言只作用于"界面词"，否则换语言会让旧卡解析不出来。
+2. **`locale/*.json` 必须在 `exports` 里暴露**。宿主是用 `resolve('<包名>/locale/en.json')` 找的，只放文件不给出口，插件页就只剩一个包名——这种失败不报错，只是页面变空。
+
+验收：`language: 'en'` 下注入首行是 `## Memory map`、计划行标 `·plan`、doctor 尾行 `Result: ...`；`language: 'zh'` 下与 0.3.4 的输出逐字一致。
+
+## 12. 路线图
 
 - `0.2` 事件级归档（闲聊过滤 + 断句 + 聚团 + 候选确认）、`event:`
 - `0.3` 现版：情绪排除、时间锚（上个月/下周/11月5号）、单条成事、类型（事件/计划/项目）、卡标签、并卡策略
+- `0.3.5` 双语：插件页 locale、设置页字典、运行时 `i18n`，跟随系统语言
 - `0.4` 互链：`event:` 与 `chain:` 双向引用，按事件类别分配注入额度
 - `0.5` 套件：`dsh-memory-map` 作为 bundle，把 chain / mnemon 的安装与配置一并接管
 - `0.6` 工具化：`dsh-memory-doctor` 独立 CLI、迁移命令、覆盖率报告
