@@ -136,5 +136,5 @@
 - `0.1` 现版：索引 + 注入 + 自动补行 + 事件卡 + 自动成卡 + chain 导入 + 自检
 - `0.2` 适配器：mnemon 适配（按 id 取详情）、通用 JSONL 适配
 - `0.3` 互链：`event:` 与 `chain:` 双向引用，按事件类别分配注入额度
-- `0.4` 套件：`dsh-memory-kit` 作为 bundle，把 chain / mnemon 的安装与配置一并接管
+- `0.4` 套件：`dsh-memory-map` 作为 bundle，把 chain / mnemon 的安装与配置一并接管
 - `0.5` 工具化：`dsh-memory-doctor` 独立 CLI、迁移命令、覆盖率报告

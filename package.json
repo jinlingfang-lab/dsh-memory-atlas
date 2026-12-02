@@ -1,5 +1,5 @@
 {
-  "name": "dsh-memory-kit",
+  "name": "dsh-memory-map",
   "version": "0.1.0",
   "description": "Memory map for DeepSeek Harness: a pointer index plus event cards that keep long-term memory findable without stuffing it into every prompt.",
   "keywords": [
@@ -42,12 +42,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/CHANGE-ME/dsh-memory-kit.git"
+    "url": "https://github.com/CHANGE-ME/dsh-memory-map.git"
   },
   "bugs": {
-    "url": "https://github.com/CHANGE-ME/dsh-memory-kit/issues"
+    "url": "https://github.com/CHANGE-ME/dsh-memory-map/issues"
   },
-  "homepage": "https://github.com/CHANGE-ME/dsh-memory-kit#readme",
+  "homepage": "https://github.com/CHANGE-ME/dsh-memory-map#readme",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

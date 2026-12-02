@@ -1,9 +1,9 @@
-# dsh-memory-kit — profile patch
+# dsh-memory-map — profile patch
 # 默认位置：$DSH_HOME/memory（可用 DSH_HOME / DSH_MEMORY_DIR 覆盖）
 # 需要自定义时，把 memoryDir / chainFile 等加进下面的 config 即可。
 - insert:
     - id: memory-index
-      name: dsh-memory-kit
+      name: dsh-memory-map
       config:
         autoIndex: true
         loopEvery: 5

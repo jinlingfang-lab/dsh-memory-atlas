@@ -1,4 +1,4 @@
-# dsh-memory-kit
+# dsh-memory-map
 
 > 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的记忆**地图**。
 > 一行一条指针：词 / 一句话 / 出处。它不存正文，只回答「这件事记在哪」。
@@ -40,13 +40,13 @@
 
 ```bash
 cd ~/.dsh/plugins
-git clone <你的仓库> dsh-memory-kit
+git clone <你的仓库> dsh-memory-map
 ```
 
 在 profile 的 `package.json` 里加依赖：
 
 ```json
-"dsh-memory-kit": "file:C:/Users/<you>/.dsh/plugins/dsh-memory-kit"
+"dsh-memory-map": "file:C:/Users/<you>/.dsh/plugins/dsh-memory-map"
 ```
 
 在 profile 的 `cordis.patch.yml` 末尾加：
@@ -54,7 +54,7 @@ git clone <你的仓库> dsh-memory-kit
 ```yaml
 - insert:
     - id: memory-index
-      name: dsh-memory-kit
+      name: dsh-memory-map
       config:
         autoIndex: true
         loopEvery: 5
@@ -66,7 +66,7 @@ git clone <你的仓库> dsh-memory-kit
 ### 方式二：npm
 
 ```bash
-pnpm add dsh-memory-kit
+pnpm add dsh-memory-map
 ```
 
 然后把上面那段 `- insert:` 原样贴进 `cordis.patch.yml`，重启 DSH。插件清单变更不热加载。
@@ -130,7 +130,7 @@ npx dsh-memory-doctor
 老版本的 `dsh-indexer` 是本包的前身，数据格式一致（JSONL 一行一条）。切换时：
 
 1. 配置里把 `indexFile` 指向原来的 `索引.md`，`storeFile` 指向 `索引.jsonl`；
-2. 从 profile 里删掉 `dsh-indexer` 的依赖和 patch 条目，换成 `dsh-memory-kit`；
+2. 从 profile 里删掉 `dsh-indexer` 的依赖和 patch 条目，换成 `dsh-memory-map`；
 3. 重启，跑一次 `memory_doctor` 看行数对不对。
 
 不要同时挂两个，否则同一张表会被两个进程各写一份。

@@ -15,7 +15,7 @@
 - 测试（`node --test`）。
 
 ### 变更
-- 插件 id 从 `indexer` 改为 `memory-index`，包名 `dsh-memory-kit`。
+- 插件 id 从 `indexer` 改为 `memory-index`，包名 `dsh-memory-map`。
 - 索引文件默认改为 ASCII 名 `index.md` / `index.jsonl`；老数据可用 `indexFile` / `storeFile` 指回原路径。
 - 日志目录跟随 `memoryDir`，不再写死。
 - `renderMarkdown` 头部去掉个人项目名。
