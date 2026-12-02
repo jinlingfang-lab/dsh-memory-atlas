@@ -82,7 +82,15 @@
 
 ## 5. 注入契约
 
-每轮生成系统提示时，本包只追加一段，位置 `order = 900`（排在人格/思维链之后）。
+每轮生成系统提示时，本包只追加一段，位置 `order = 900`。
+
+排序方向已在 DSH 0.2.2-rc.1 的 `@deepseek-ai/dsh-system-prompt/lib/index.js` 里核对过：
+`comparePromptSections` 为 `a.order - b.order`（升序），`HARNESS_IDENTITY = -1000`、
+`DEPLOYMENT_PERSONA_PREFIX = 0`（桌面版人格前缀就挂在这里）、`PLAN_POLICY = 500`、
+`TEAM_POLICY = 600`、`PTC_ONLY = 800`、`FILE_REFERENCE = 900`、工具说明从 1000 起。
+所以 900 落在"人格与策略之后、工具说明之前"，与 `FILE_REFERENCE` 同号，靠 section 名
+（`file-reference…` 先于 `memory-index…`）分出先后。第三方复验里"记忆索引出现在 `You are a coding agent` 之前"的现象在此版本上没能复现，判断来自 mock harness 的拼接方式，
+不据此改号——贸然移到负值或 1000 以上会挤掉人格或工具说明。
 
 | 参数 | 默认 | 硬约束 |
 |---|---|---|

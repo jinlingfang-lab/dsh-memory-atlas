@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { zstdCompressSync } from 'node:zlib';
 
 import { resolveOptions } from '../lib/config.js';
@@ -14,7 +16,7 @@ import { addRow, readRows, renderMarkdown } from '../lib/store.js';
 import { buildInjection } from '../lib/inject.js';
 import { readPending, intake } from '../lib/digest.js';
 import { logEvent } from '../lib/events.js';
-import { parseWhen } from '../lib/noise.js';
+import { parseWhen, condense } from '../lib/noise.js';
 import { localDay, localMonth } from '../lib/time.js';
 import { dict } from '../lib/i18n.js';
 import { apply } from '../lib/index.js';
@@ -235,6 +237,54 @@ test('P2-3 index_remove：按词精确删行，地图跟着重渲染', async () 
     assert.equal(v.total, 0);
     assert.ok(!readFileSync(opts.indexFile, 'utf8').includes('不再需要的指针'));
     await assert.rejects(() => tools.index_remove.execute({}), /至少|source|word/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/* ---------------- P2-1：标题不再用二元组 ---------------- */
+
+test('P2-1 标题：词池为空时从句子里取 4–10 字，不再产出「午三」「完牙」', () => {
+  const r = condense([
+    { ts: '2026-12-02T06:00:00.000Z', text: '片段：下午三点去校医院拿完牙，医生说要拔智齿' },
+    { ts: '2026-12-02T06:05:00.000Z', text: '片段：校医院拔智齿要先预约，下周还得再跑一趟' },
+  ]);
+  const c = r.candidates[0];
+  assert.ok(c, '两句话该成候选');
+  assert.ok(c.title.length >= 4, `标题太短：${c.title}`);
+  assert.ok(!['午三', '完牙', '校医', '牙回'].includes(c.title), `标题还是二元组：${c.title}`);
+  assert.ok(/校医|智齿|牙/.test(c.title), `标题跑题：${c.title}`);
+  assert.equal(c.topics.some((t) => ['午三', '完牙', '牙回'].includes(t)), false, `标签还有碎片：${c.topics.join('/')}`);
+});
+
+/* ---------------- P2-4：并发写不丢行 ---------------- */
+
+test('P2-4 并发写：四个进程同时加行，一行都不丢，也不留锁与 tmp', async () => {
+  const dir = tempDir();
+  try {
+    const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+    const storeUrl = pathToFileURL(join(repoRoot, 'lib', 'store.js')).href;
+    const worker = join(dir, 'worker.mjs');
+    writeFileSync(worker, `
+const { addRow } = await import(process.argv[2]);
+const { indexFile, prefix, count } = JSON.parse(process.argv[3]);
+for (let i = 0; i < count; i += 1) {
+  addRow({ indexFile }, { word: prefix + i, summary: '并发测试 ' + i, source: 'file:/tmp/' + prefix + i });
+}
+`, 'utf8');
+
+    const indexFile = join(dir, 'index.md');
+    const run = (prefix) => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [worker, storeUrl, JSON.stringify({ indexFile, prefix, count: 25 })], { stdio: 'ignore' });
+      child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`worker ${prefix} exited ${code}`))));
+      child.on('error', reject);
+    });
+    await Promise.all(['a', 'b', 'c', 'd'].map(run));
+
+    const rows = readRows({ indexFile });
+    assert.equal(rows.length, 100, '并发写丢了行');
+    assert.equal(existsSync(`${indexFile}.lock`), false, '锁没释放');
+    assert.equal(existsSync(`${indexFile}.tmp`), false, '临时文件没清掉');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
