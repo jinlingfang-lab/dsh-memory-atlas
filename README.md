@@ -166,13 +166,14 @@ Event card files keep the Chinese field labels (`类型:` / `标签:`) because t
 
 | Tool | Purpose |
 |---|---|
-| `index_add` | add one row: word, one-liner, source |
+| `index_add` | add one row: word, one-liner, source; re-renders the map immediately |
+| `index_remove` | drop rows exactly: by `source` pointer or by `word` (map only, never the record) |
 | `index_search` | find pointers by word, return sources, do not expand |
 | `index_sync` | re-render Markdown, mark rows whose file no longer exists |
-| `index_import` | bulk-build rows from a chain-style JSONL (`dryRun` to count first) |
+| `index_import` | bulk-build rows from a chain-style JSONL (`dryRun` to count first; missing chain now errors instead of silently importing 0) |
 | `memory_doctor` | self-check: paths, permissions, JSONL integrity, duplicate words, stale rows, event cards, injection size |
 | `event_log` / `event_close` / `event_list` | one card per matter, append to the timeline, close when done |
-| `event_digest` | review candidates: type, time anchor, tags, one-liner, samples, suspected existing card; `source` re-scans now |
+| `event_digest` | review candidates: type, time anchor, tags, one-liner, samples, suspected existing card; `source` re-scans now, `rescan: true` ignores cursors to backfill older chats |
 | `event_file` | confirm one candidate → write the card + one index row (title/category/line/type/time/tags editable); same title appends |
 | `event_discard` | drop a candidate that is not worth a card |
 
@@ -185,7 +186,7 @@ npx dsh-memory-doctor
 # or: node bin/doctor.mjs --json
 ```
 
-Eleven items report OK / WARN / FAIL. **Only FAIL means unusable**; WARN means it works but one link is broken — a wrong path, a missing chain source, an empty index, an injection over budget.
+Twelve items report OK / WARN / FAIL. **Only FAIL means unusable**; WARN means it works but one link is broken — a wrong path, a missing chain source, an empty index, an injection over budget.
 
 You can also just ask the agent to call `memory_doctor` inside a session.
 

@@ -202,13 +202,14 @@ pnpm add dsh-memory-map
 
 | 工具 | 作用 |
 |---|---|
-| `index_add` | 手动加一行：词、一句话、出处 |
+| `index_add` | 手动加一行：词、一句话、出处；写完立刻重渲染地图 |
+| `index_remove` | 精确删行：按 `source` 删某个出处的指针，或按 `word` 删一个索引词（只删地图，不删正文） |
 | `index_search` | 按词找指针，返回出处；不展开正文 |
 | `index_sync` | 重渲染 Markdown，并标出指向已不存在文件的失效行 |
-| `index_import` | 从 chain 风格的 JSONL 批量建行（`dryRun` 先看数量） |
+| `index_import` | 从 chain 风格的 JSONL 批量建行（`dryRun` 先看数量；没装 chain 会直接报错，不再静默返回 0） |
 | `memory_doctor` | 自检：路径、权限、JSONL 完整性、重复词、失效、事件卡、注入体积 |
 | `event_log` / `event_close` / `event_list` | 一件事一张卡，时间线追加，可关闭 |
-| `event_digest` | 看归档候选：类型、时间锚、标签、一句话、几段原话样本，以及疑似已有卡；带 `source` 就当场重扫一次 |
+| `event_digest` | 看归档候选：类型、时间锚、标签、一句话、几段原话样本，以及疑似已有卡；带 `source` 就当场重扫一次，带 `rescan: true` 忽略游标回填旧对话 |
 | `event_file` | 确认一条候选 → 写事件卡 + 补一行索引（可改标题/类别/一句话/类型/时间/标签）；标题和已有卡同名就追加进那张 |
 | `event_discard` | 丢掉不值得记的候选 |
 
@@ -222,7 +223,7 @@ npx dsh-memory-doctor
 # 或：node bin/doctor.mjs --json
 ```
 
-输出十一项 OK / WARN / FAIL。**只有 FAIL 才是不能用**；WARN 是"能用但有一环是断的"，比如
+输出十二项 OK / WARN / FAIL。**只有 FAIL 才是不能用**；WARN 是"能用但有一环是断的"，比如
 路径写错、会话目录不存在、索引是空的、注入体积超预算。
 
 也可以在会话里直接让它调 `memory_doctor`，不离开对话就能看到。

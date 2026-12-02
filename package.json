@@ -1,6 +1,6 @@
 {
   "name": "dsh-memory-map",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A memory map for DeepSeek Harness: a few dozen pointer rows injected each turn, plus one event card per real event, plan or project. Reads DSH session logs itself, so no companion plugin is needed. Local files only; no vectors, no API calls.",
   "icon": "icon.svg",
   "author": "jinlingfang-lab",
@@ -20,6 +20,7 @@
   "main": "./lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./client.js",
     "./doctor": "./lib/doctor.js",
     "./config": "./lib/config.js",
     "./i18n": "./lib/i18n.js",
@@ -33,6 +34,7 @@
   },
   "files": [
     "lib",
+    "client.js",
     "bin",
     "locale",
     "icon.svg",
@@ -47,7 +49,7 @@
     "node": ">=22.15"
   },
   "scripts": {
-    "check": "node --check lib/index.js && node --check lib/config.js && node --check lib/store.js && node --check lib/events.js && node --check lib/noise.js && node --check lib/digest.js && node --check lib/inject.js && node --check lib/doctor.js && node --check lib/i18n.js && node --check lib/adapters/chain.js && node --check lib/adapters/session.js",
+    "check": "node --check client.js && node --check lib/index.js && node --check lib/config.js && node --check lib/time.js && node --check lib/store.js && node --check lib/events.js && node --check lib/noise.js && node --check lib/digest.js && node --check lib/inject.js && node --check lib/doctor.js && node --check lib/i18n.js && node --check lib/adapters/chain.js && node --check lib/adapters/session.js",
     "test": "node --test",
     "doctor": "node bin/doctor.mjs"
   },
@@ -62,6 +64,9 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
     }
   },
   "dependencies": {
