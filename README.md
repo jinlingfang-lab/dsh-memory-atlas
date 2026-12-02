@@ -80,6 +80,15 @@ Talking about "the index plugin" can produce three names — "index plugin", "in
 
 ## Install
 
+### Requirements
+
+| Item | Requirement | Why |
+|---|---|---|
+| DSH | `>= 0.2.1-rc.2` (tested on `0.2.2-rc.1`) | Uses the 0.2.x `dsh.client` browser half and the plugin-page slots; older builds have neither, so the config page never appears |
+| Node | `>= 22.15` | Per-frame session decoding and `node:test`; the first `memory_doctor` check verifies it |
+| `@deepseek-ai/schemastery` | optional | Needed only for the graphical settings form; without it everything runs on defaults |
+| `dsh-chain` | optional | Fallback fragment source only; a fresh install uses DSH's own session logs |
+
 ### Local directory (development, or your own machine)
 
 ```bash
@@ -108,15 +117,30 @@ Append this to the profile's `cordis.patch.yml`:
 
 > The `- insert:` wrapper is required. A bare `- id:` is read as an override of an existing entry and fails with `patch: entry "memory-index" not found`.
 
-### npm
+### From GitHub (recommended)
 
 ```bash
-pnpm add dsh-memory-map
+pnpm add github:jinlingfang-lab/dsh-memory-map
 ```
+
+> **Not published on npm yet**: `npm view dsh-memory-map` returns 404 right now, so `pnpm add dsh-memory-map` would fail. Use GitHub or the local-directory route above until the npm release lands.
 
 Then paste the same `- insert:` block into `cordis.patch.yml` and restart DSH. Plugin inventory changes are not hot-loaded.
 
 **After upgrading, quit DSH completely and start a new session.** The tool catalog is a per-session snapshot: a session that was already open keeps the old parameter list, so new tools such as `index_remove` or `event_digest(rescan)` will not appear there.
+
+### Verify it actually works
+
+Do these in order; each step names what a failure looks like.
+
+1. **Restart and open a new session.** Do not verify in an old session — its tool table predates the install.
+2. **Check the plugin page**: sidebar → Plugins → 记忆地图. The title should carry a version (`v0.6.x`) and the component row should say running; opening the row should show the merge-policy form, which proves the browser half loaded too.
+3. **Call `memory_doctor` in the session.** Expect 12 checks and no `fail`. Look at four of them: Node version, memory directory writable, index file, JSONL integrity. On a fresh install the index check is a `warn` ("no index file yet") — that is normal.
+4. **Run it from a terminal**: `npx dsh-memory-doctor` (or `node ~/.dsh/profiles/desktop/node_modules/dsh-memory-map/bin/doctor.mjs`). Expect the same checks and `ok: true`.
+5. **Check what lands on disk**: have the model call `index_add` once ("index 'started using the memory map'"), then look for `~/.dsh/memory/index.md` and that row inside it; then ask what the injected map starts with — 「记忆索引」 should be there.
+6. **Optional, auto digest**: after a few real turns `~/.dsh/memory/pending.jsonl` should hold candidates; empty is normal when there is no fragment source or only small talk.
+
+If steps 3 and 4 pass, the plugin itself is healthy; a failing step 2 usually means DSH was not restarted or is older than `0.2.1-rc.2`.
 
 ## Configuration
 
