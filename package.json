@@ -1,6 +1,6 @@
 {
   "name": "dsh-memory-map",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "A memory map for DeepSeek Harness: a few dozen pointer rows injected each turn, plus one event card per real event, plan or project. Local files only; no vectors, no API calls.",
   "author": "jinlingfang-lab",
   "keywords": [
