@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { zstdCompressSync } from 'node:zlib';
 
 import { resolveOptions } from '../lib/config.js';
 import { addRow, inspectRows, markStale, readRows, renderMarkdown, searchRows } from '../lib/store.js';
@@ -11,11 +12,24 @@ import { closeEvent, listEvents, logEvent, matchCards } from '../lib/events.js';
 import { buildEpisodes, condense, isNoise, parseWhen, terms } from '../lib/noise.js';
 import { discardPending, filePending, intake, listPending, pendingHint } from '../lib/digest.js';
 import { importChainRows, readChainRecords } from '../lib/adapters/chain.js';
+import { decodeSessionBuffer, listSessionFiles, readSessionFragments } from '../lib/adapters/session.js';
 import { runDoctor, formatReport } from '../lib/doctor.js';
 import { detectSystemLang, makeT, resolveLangDetail } from '../lib/i18n.js';
 
 const tempDir = () => mkdtempSync(join(tmpdir(), 'dmk-'));
 const locOf = (opts) => ({ indexFile: opts.indexFile, storeFile: opts.storeFile });
+
+/** 造一份和 DSH 一样的会话档：一个记录一帧 zstd，帧里一行 JSON。 */
+const userMsg = (ms, text) => ({ type: 'user/message', time: ms, data: { content: [{ type: 'text', text }] } });
+const assistantMsg = (ms, text) => ({ type: 'assistant/message', time: ms, data: { content: [{ type: 'text', text }] } });
+const frame = (rec) => zstdCompressSync(Buffer.from(`${JSON.stringify(rec)}\n`));
+const writeSession = (dir, name, records) => {
+  const file = join(dir, 'sessions', 'ws', name, 'session.v4.jsonl.zstd');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, Buffer.concat(records.map(frame)));
+  return file;
+};
+const appendSession = (file, records) => appendFileSync(file, Buffer.concat(records.map(frame)));
 
 /** 写一个 chain 形态的片段库：judgement 以「片段：」开头。 */
 const writeFragments = (path, texts, startHour = 12) => {
@@ -400,6 +414,135 @@ test('自检：空目录没有 FAIL', () => {
   assert.equal(r.counts.fail, 0, JSON.stringify(r.checks.filter((c) => c.level === 'fail')));
   assert.ok(r.checks.length >= 10);
   rmSync(dir, { recursive: true, force: true });
+});
+
+/* ---------------- 会话源（不依赖别的插件） ---------------- */
+
+test('会话源：直接读 DSH 落盘的 zstd 会话，不需要 chain', () => {
+  const dir = tempDir();
+  const base = Date.parse('2026-12-02T09:00:00.000Z');
+  const file = writeSession(dir, 's1', [
+    userMsg(base, '下周我要做一个插件项目，先把设置页和事件卡做完'),
+    assistantMsg(base + 60_000, '好，先列一个清单'),
+    userMsg(base + 120_000, '<system-reminder>\n工作区规则一堆字\n</system-reminder>'),
+    userMsg(base + 180_000, '好的'),
+    { type: 'tool/call', time: base + 200_000, data: { name: 'x' } },
+  ]);
+
+  const sessionsDir = join(dir, 'sessions');
+  assert.equal(listSessionFiles(sessionsDir, { sinceDays: 7 }).length, 1);
+
+  const all = decodeSessionBuffer(readFileSync(file));
+  assert.equal(all.records.length, 5, '一帧一条，全都要解出来');
+  assert.equal(all.next, readFileSync(file).length, '整份档案读完');
+
+  const r = readSessionFragments({ sessionsDir, sinceDays: 7 });
+  assert.equal(r.frags.length, 1, '注入的系统提示、应答、工具调用都不算片段');
+  assert.equal(r.frags[0].role, 'user');
+  assert.match(r.frags[0].text, /插件项目/);
+  assert.match(r.frags[0].ts, /^2026-12-02T09:00:00/);
+
+  const withAssistant = readSessionFragments({ sessionsDir, sinceDays: 7, includeAssistant: true });
+  assert.equal(withAssistant.frags.length, 2, '打开开关才收助手的话');
+});
+
+test('会话源：假帧头不毁档，增量游标只读新帧', () => {
+  const dir = tempDir();
+  const base = Date.parse('2026-12-02T10:00:00.000Z');
+  const file = writeSession(dir, 's2', [userMsg(base, '今天去修了电脑，换了电源，风扇终于不吵了')]);
+  // 尾巴上挂一段"假帧头"：压缩数据里恰好撞上魔数时的样子
+  appendFileSync(file, Buffer.from([0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x00]));
+
+  const sessionsDir = join(dir, 'sessions');
+  const first = readSessionFragments({ sessionsDir, sinceDays: 7 });
+  assert.equal(first.frags.length, 1, '假帧头只该被跳过，不该让整份档案读不出来');
+  assert.equal(first.cursors[file], readFileSync(file).length - 6, '游标停在最后一条真记录之后，假帧头下次再说');
+
+  appendSession(file, [userMsg(base + 86_400_000, '明天上午去体检，空腹别忘了')]);
+  const second = readSessionFragments({ sessionsDir, sinceDays: 7, cursors: first.cursors });
+  assert.equal(second.frags.length, 1, '只解新增的帧');
+  assert.match(second.frags[0].text, /体检/);
+});
+
+test('会话源：首次只记基线，不把过去的聊天翻成旧卡', () => {
+  const dir = tempDir();
+  const base = Date.parse('2026-12-02T11:00:00.000Z');
+  writeSession(dir, 's3', [
+    userMsg(base, '上个月和朋友出去吃饭，聊了很久'),
+    userMsg(base + 300_000, '下个星期去南京考雅思，先报名'),
+  ]);
+  const opts = resolveOptions({
+    memoryDir: dir, sessionsDir: join(dir, 'sessions'), chainFile: false, fragmentSource: 'session', language: 'zh',
+  }, { DSH_HOME: dir });
+
+  const first = intake(opts);
+  assert.equal(first.baseline, true);
+  assert.equal(first.created, 0, '第一次跑不产候选');
+  assert.equal(listPending(opts).length, 0);
+});
+
+test('会话源：之后的新对话才进候选队列', () => {
+  const dir = tempDir();
+  const base = Date.parse('2026-12-02T12:00:00.000Z');
+  const file = writeSession(dir, 's4', [userMsg(base, '先聊两句，今天天气还行')]);
+  const opts = resolveOptions({
+    memoryDir: dir, sessionsDir: join(dir, 'sessions'), chainFile: false,
+    fragmentSource: 'session', digestMode: 'agent', digestEvery: 2, language: 'zh',
+  }, { DSH_HOME: dir });
+
+  intake(opts); // 记基线
+  appendSession(file, [
+    userMsg(base + 600_000, '下个星期去南京考雅思，先报名，再把口语刷一刷'),
+    userMsg(base + 660_000, '上个月和同学出去吃饭，聊了很久，顺便定了寒假去武功山'),
+  ]);
+
+  const r = intake(opts, { force: true });
+  assert.equal(r.used, 'session', '用的应该是内置会话档');
+  assert.ok(r.fresh >= 2);
+  assert.ok(r.created >= 1, `没有产出候选：${JSON.stringify(r)}`);
+
+  const pend = listPending(opts, 20);
+  assert.ok(pend.length >= 1);
+  const exam = pend.find((p) => /雅思/.test(p.line));
+  assert.ok(exam, `候选里没有雅思那条：${pend.map((p) => p.line).join(' | ')}`);
+  assert.equal(exam.type, '计划');
+  const state = JSON.parse(readFileSync(opts.stateFile, 'utf8'));
+  assert.ok(state.lastTs, '处理完要推进 lastTs');
+  assert.ok(Object.keys(state.cursors).length >= 1, '游标要落盘，下次只读新帧');
+});
+
+test('会话源：auto 在会话档读不到时退回 chain', () => {
+  const dir = tempDir();
+  const chainFile = join(dir, 'chains.jsonl');
+  writeFragments(chainFile, ['索引插件先补覆盖']);
+  const opts = resolveOptions({ memoryDir: dir, chainFile, language: 'zh' }, { DSH_HOME: dir });
+  assert.equal(opts.fragmentSource, 'auto');
+  assert.equal(opts.sessionsDir, join(dir, 'sessions'));
+  const r = intake(opts, { force: true });
+  assert.equal(r.used, 'chain', '会话目录不存在时退回 chain');
+});
+
+test('会话源：不够一次归档就不推进游标，片段不会静默丢掉', () => {
+  const dir = tempDir();
+  const base = Date.parse('2026-12-02T13:00:00.000Z');
+  const file = writeSession(dir, 's5', [userMsg(base, '先随便说一句开场')]);
+  const opts = resolveOptions({
+    memoryDir: dir, sessionsDir: join(dir, 'sessions'), chainFile: false,
+    fragmentSource: 'session', digestEvery: 5, language: 'zh',
+  }, { DSH_HOME: dir });
+
+  intake(opts); // 基线
+  const baselineCursor = JSON.parse(readFileSync(opts.stateFile, 'utf8')).cursors[file];
+
+  appendSession(file, [userMsg(base + 600_000, '明天去体检，记得空腹')]);
+  const gated = intake(opts);
+  assert.equal(gated.pendingGate, true, '只有 1 段，达不到 5 段');
+  assert.equal(JSON.parse(readFileSync(opts.stateFile, 'utf8')).cursors[file], baselineCursor,
+    '没归档就不能推进游标，否则这段下次读不到');
+
+  const done = intake(opts, { force: true });
+  assert.equal(done.fresh, 1, '强制归档时那段还在');
+  assert.ok(done.created >= 1);
 });
 
 /* ---------------- 双语 ---------------- */

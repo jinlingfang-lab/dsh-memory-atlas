@@ -36,10 +36,11 @@
 
 ## 片段怎么变成事件卡
 
-聊天里真正值得留的是"一件事"，不是"今天说了很多话"。装好、有片段源之后，它按三步走：
+聊天里真正值得留的是"一件事"，不是"今天说了很多话"。装好这个插件就够，不用另装插件，按三步走：
 
 1. **筛**：纯应答（"好的""嗯嗯""哈哈哈"）、寒暄、太短、只有标点的片段直接丢掉；
    **纯情绪**（"晚安""萌的呀""抱抱"这类只表态度、没有动作也没有时间的）也丢掉——那属于人格/情绪系统的原料，不进地图。
+   宿主注入的内容（`<system-reminder>`、运行时快照、别的插件的复核提示）一律不算"你说过的话"。
 2. **归并**：按 90 分钟断句、按两个以上共同关键词聚团；同一件事散在好几天也能并到一组。
 3. **确认**：一组候选不会自动变成卡，而是挂在 `pending.jsonl` 里，由模型读样本、
    起一个具体标题、写一句话，再调 `event_file` 落卡并补一行索引——或者用 `event_discard` 丢掉。
@@ -65,7 +66,30 @@
 | `rules` | 直接成卡，标题取高频关键词 | 没人管、也要有卡可看的人 |
 | `off` | 完全关闭 | 只手动 `event_log` 的人 |
 
-没有片段源（不装 chain、`chainFile: false`）时，归档自动不跑，其余功能照常。
+没有片段源时归档自动不跑，其余功能照常。默认的片段源就是内置的会话档，所以新机器装完就能用。
+
+### 片段从哪来（不依赖别的插件）
+
+默认直接读 **DSH 自己落的会话档**：`$DSH_HOME/sessions/` 下的 `session*.jsonl.zstd`。
+这些文件是追加写的——每条记录一个独立的 zstd 帧，插件按块头算出帧边界，
+每个文件记一个字节游标，下一轮只解新写进来的帧。10 MB 的长会话第一次全解约几百毫秒，
+之后基本为零。不 import 任何第三方代码，也不需要装 chain。
+
+`fragmentSource` 决定用哪个源：
+
+| 值 | 行为 |
+|---|---|
+| `auto`（默认） | 先用内置会话档；会话档一条都给不出时才退回 `chainFile`（老版 DSH、`DSH_HOME` 被挪走） |
+| `session` | 只用内置会话档 |
+| `chain` | 只用 `dsh-chain` 的片段库 |
+| `off` | 不取片段，只手动 `event_log` |
+
+两个要知道的行为：
+
+- **第一次跑只记基线**：不把过去的聊天翻成一批旧卡，游标从各档末尾开始，从这之后的新对话才产候选。
+  想主动回扫就调 `event_digest(source: "session")`。
+- **只读最近 `sessionScanDays` 天动过的会话档**；助手的话默认不入片段（`includeAssistant`）——
+  计划和经历几乎都在用户这边，助手的长解释只会加噪。
 
 ### 同一件事别开第二张卡：`mergePolicy`
 
@@ -135,7 +159,11 @@ pnpm add dsh-memory-map
 | `indexFile` | `<memoryDir>/index.md` | 给人看的地图（渲染产物，别手改） |
 | `storeFile` | `<indexFile 换 .jsonl>` | 索引真身 |
 | `eventDir` | `<memoryDir>/events` | 事件卡，按月分目录 |
-| `chainFile` | `$DSH_HOME/memories/.chain-shared/chains.jsonl` | 可选观察源；`false` 关闭 |
+| `sessionsDir` | `$DSH_HOME/sessions` | 内置片段源；不用另装插件 |
+| `fragmentSource` | `auto` | `auto` / `session` / `chain` / `off` |
+| `sessionScanDays` | `7` | 只读最近 N 天动过的会话档 |
+| `includeAssistant` | `false` | 助手回复也算片段（噪声更多） |
+| `chainFile` | `$DSH_HOME/memories/.chain-shared/chains.jsonl` | 可选兜底源；`false` 关闭 |
 | `autoIndex` | `true` | 记忆库写入成功后自动补一行 |
 | `autoIndexTools` | `mnemon_remember` 等 3 个 | 想接别的后端就换成它的工具名 |
 | `removeTools` | `mnemon_forget` | 删除成功后同步删索引行 |
@@ -151,7 +179,8 @@ pnpm add dsh-memory-map
 ### 设置页（不用改文件）
 
 装好 `@deepseek-ai/schemastery` 之后，插件会导出一个 `Config` schema，DSH 的插件设置页里
-直接出现这几项：`mergePolicy`（`ask` / `conservative` 二选一）、`digestMode`、
+直接出现这几项：`language`、`fragmentSource`、`sessionScanDays`、`includeAssistant`、
+`mergePolicy`（`ask` / `conservative` 二选一）、`digestMode`、
 `digestEvery`、注入行数与字符预算、`injectFreshDays`、`autoIndex`。
 
 改完即时生效，不用重启：每轮注入前都会重新 `resolveOptions` 一次。
@@ -179,7 +208,7 @@ pnpm add dsh-memory-map
 | `index_import` | 从 chain 风格的 JSONL 批量建行（`dryRun` 先看数量） |
 | `memory_doctor` | 自检：路径、权限、JSONL 完整性、重复词、失效、事件卡、注入体积 |
 | `event_log` / `event_close` / `event_list` | 一件事一张卡，时间线追加，可关闭 |
-| `event_digest` | 看归档候选：类型、时间锚、标签、一句话、几段原话样本，以及疑似已有卡 |
+| `event_digest` | 看归档候选：类型、时间锚、标签、一句话、几段原话样本，以及疑似已有卡；带 `source` 就当场重扫一次 |
 | `event_file` | 确认一条候选 → 写事件卡 + 补一行索引（可改标题/类别/一句话/类型/时间/标签）；标题和已有卡同名就追加进那张 |
 | `event_discard` | 丢掉不值得记的候选 |
 
@@ -193,18 +222,17 @@ npx dsh-memory-doctor
 # 或：node bin/doctor.mjs --json
 ```
 
-输出十项 OK / WARN / FAIL。**只有 FAIL 才是不能用**；WARN 是"能用但有一环是断的"，比如
-路径写错、chain 源不存在、索引是空的、注入体积超预算。
+输出十一项 OK / WARN / FAIL。**只有 FAIL 才是不能用**；WARN 是"能用但有一环是断的"，比如
+路径写错、会话目录不存在、索引是空的、注入体积超预算。
 
 也可以在会话里直接让它调 `memory_doctor`，不离开对话就能看到。
 
 ## 和另外两个插件的关系
 
-- **dsh-chain**：只读它写出的 JSONL，按 `chain:<id>` 建指针；不 import、不改、不重发它的代码。
-  它升级了格式对不上，最多少几条索引，不会把插件搞崩。
+- **dsh-chain**：现在是可选的了。它的 JSONL 仍可当片段源（`fragmentSource: "chain"`，出处写 `chain:<id>`），
+  且始终只读：不 import、不改、不重发它的代码。新装用户完全不需要它。
 - **dsh-mnemon**：只监听它注册的工具名，写入成功后补一行；它是 npm 包，升级覆盖不影响本包。
-- 两个都可以不装：不装 chain 就没有片段归档（`digestMode` 自动失效），
-  不装 mnemon 就手动 `index_add`。地图本身照样能用。
+- 两个都可以不装：内置会话档照样产候选；不装 mnemon 就手动 `index_add`。地图本身照样能用。
 
 ## 从 dsh-indexer 迁移
 
@@ -223,8 +251,10 @@ npx dsh-memory-doctor
 
 ## 状态
 
-`0.3.5`：索引、注入、自动补行、事件卡、闲聊与情绪过滤、事件级候选归档（含时间锚 / 类型 / 标签）、
-并卡匹配与 `mergePolicy`、设置页（schema 驱动，改完即时生效）、中英双语与系统语言识别、chain 导入、自检可用。
+`0.4.0`：内置事件提炼——插件自己解 DSH 落的 `.jsonl.zstd` 会话档（按帧边界增量读、假帧头不毁档、首次只记基线），
+不用再依赖别的插件；新增 `fragmentSource` / `sessionScanDays` / `includeAssistant` 设置与 `event_digest(source)` 手动重扫。
+另有 0.3.5 已有的：索引、注入、自动补行、事件卡、闲聊与情绪过滤、并卡匹配与 `mergePolicy`、
+设置页（schema 驱动，改完即时生效）、中英双语与系统语言识别、chain 导入、自检。
 路线图见 [docs/DESIGN.md](docs/DESIGN.md) 末尾。
 
 ## License

@@ -21,9 +21,9 @@ Most memory plugins paste everything they remember into the system prompt. The p
 
 ## How fragments become event cards
 
-What matters is "one thing that happened", not "a day of chatting". Once installed with a fragment source, three steps:
+What matters is "one thing that happened", not "a day of chatting". Three steps, no setup beyond the plugin itself:
 
-1. **Filter** — pure acknowledgements ("ok", "yeah", "haha"), greetings, one-liners and punctuation-only fragments are dropped. **Pure emotion** (goodnight, hugs, mood words with no action and no time anchor) is dropped too — that belongs to persona material, not to the map.
+1. **Filter** — pure acknowledgements ("ok", "yeah", "haha"), greetings, one-liners and punctuation-only fragments are dropped. **Pure emotion** (goodnight, hugs, mood words with no action and no time anchor) is dropped too — that belongs to persona material, not to the map. Host injections (`<system-reminder>`, runtime snapshots, another plugin's review prompt) never count as something you said.
 2. **Group** — split by a 90-minute gap, cluster by two or more shared keywords, so the same matter spread over several days still lands in one group.
 3. **Confirm** — a group never becomes a card by itself. It waits in `pending.jsonl`; the model reads the samples, gives it a specific title and one line, then calls `event_file` to write the card and the index row — or `event_discard` to skip it.
 
@@ -43,7 +43,23 @@ Three modes (`digestMode`):
 | `rules` | write cards by rule, title from frequent keywords | unattended setups that still want cards |
 | `off` | no automatic digest at all | manual `event_log` only |
 
-Without a fragment source (no chain, or `chainFile: false`) the digest simply does not run; everything else keeps working.
+### Where fragments come from (no companion plugin)
+
+By default the plugin reads **DSH's own session logs** under `$DSH_HOME/sessions/` (`session*.jsonl.zstd`). Those files are append-only: every record is its own zstd frame, so the reader parses frame boundaries from block headers, keeps a byte cursor per file and decodes only the frames written since the last pass. A 10 MB session re-reads in a few hundred milliseconds the first time and near zero afterwards. Nothing else has to be installed, and no third-party code is imported.
+
+`fragmentSource` picks the input:
+
+| Value | Behaviour |
+|---|---|
+| `auto` (default) | built-in session logs first; fall back to `chainFile` when session logs yield nothing (older DSH build, moved `DSH_HOME`) |
+| `session` | built-in session logs only |
+| `chain` | only `dsh-chain`'s fragment store |
+| `off` | fragments off; manual `event_log` only |
+
+Two behaviours worth knowing:
+
+- **First run records a baseline.** Old conversations are not turned into retroactive cards; the cursor starts at the end of each log, and cards begin with what you say next. Call `event_digest(source: "session")` if you deliberately want to scan now.
+- **Only logs touched in the last `sessionScanDays` days are read**; assistant replies are off by default (`includeAssistant`), because plans and events almost always come from the user side.
 
 ### One matter, one card: `mergePolicy`
 
@@ -110,7 +126,11 @@ Every path defaults under `$DSH_HOME/memory` (`DSH_HOME` defaults to `~/.dsh`); 
 | `indexFile` | `<memoryDir>/index.md` | the human-readable map (rendered; do not hand-edit) |
 | `storeFile` | same name, `.jsonl` | the real index |
 | `eventDir` | `<memoryDir>/events` | event cards, one folder per month |
-| `chainFile` | `$DSH_HOME/memories/.chain-shared/chains.jsonl` | optional fragment source; `false` disables |
+| `sessionsDir` | `$DSH_HOME/sessions` | built-in fragment source; no plugin needed |
+| `fragmentSource` | `auto` | `auto` / `session` / `chain` / `off` |
+| `sessionScanDays` | `7` | only read session logs touched in the last N days |
+| `includeAssistant` | `false` | also treat assistant replies as fragments |
+| `chainFile` | `$DSH_HOME/memories/.chain-shared/chains.jsonl` | optional fallback source; `false` disables |
 | `autoIndex` | `true` | add an index row after a memory write succeeds |
 | `autoIndexTools` | `mnemon_remember` and 2 more | point these at your own backend's tool names |
 | `removeTools` | `mnemon_forget` | drop the index row when a memory is deleted |
@@ -125,7 +145,7 @@ Every path defaults under `$DSH_HOME/memory` (`DSH_HOME` defaults to `~/.dsh`); 
 
 ### Settings page (no file editing)
 
-With `@deepseek-ai/schemastery` installed, the plugin exports a `Config` schema and the DSH settings page shows these fields directly: `language`, `mergePolicy`, `digestMode`, `digestEvery`, injection rows and character budget, `injectFreshDays`, `autoIndex`.
+With `@deepseek-ai/schemastery` installed, the plugin exports a `Config` schema and the DSH settings page shows these fields directly: `language`, `fragmentSource`, `sessionScanDays`, `includeAssistant`, `mergePolicy`, `digestMode`, `digestEvery`, injection rows and character budget, `injectFreshDays`, `autoIndex`.
 
 Changes apply without a restart: options are resolved again before every injection.
 Missing schemastery does no harm — the plugin runs on defaults, and the "settings page" check in the doctor tells you which case you are in.
@@ -152,7 +172,7 @@ Event card files keep the Chinese field labels (`类型:` / `标签:`) because t
 | `index_import` | bulk-build rows from a chain-style JSONL (`dryRun` to count first) |
 | `memory_doctor` | self-check: paths, permissions, JSONL integrity, duplicate words, stale rows, event cards, injection size |
 | `event_log` / `event_close` / `event_list` | one card per matter, append to the timeline, close when done |
-| `event_digest` | review candidates: type, time anchor, tags, one-liner, samples, suspected existing card |
+| `event_digest` | review candidates: type, time anchor, tags, one-liner, samples, suspected existing card; `source` re-scans now |
 | `event_file` | confirm one candidate → write the card + one index row (title/category/line/type/time/tags editable); same title appends |
 | `event_discard` | drop a candidate that is not worth a card |
 
@@ -171,9 +191,9 @@ You can also just ask the agent to call `memory_doctor` inside a session.
 
 ## Relationship to the other two plugins
 
-- **dsh-chain**: read-only. Its JSONL is read to build `chain:<id>` pointers; no import, no edit, no redistribution of its code. If it changes its format, you lose a few rows, not the plugin.
+- **dsh-chain**: optional now. Its JSONL can still be used (`fragmentSource: "chain"`, `chain:<id>` pointers), and it is always read-only — no import, no edit, no redistribution of its code. A new install does not need it at all.
 - **dsh-mnemon**: only its registered tool names are watched, to add a row after a successful write. It is an npm package, so upgrading it does not touch this one.
-- Either can be absent: no chain means no digest (it degrades), no mnemon means manual `index_add`. The map keeps working.
+- Either can be absent: the built-in session source still produces candidates, and the map keeps working. Without mnemon there is no automatic write to index, so use manual `index_add`.
 
 ## Migrating from dsh-indexer
 
@@ -191,7 +211,7 @@ Everything is a local file: index, event cards and logs live under `memoryDir`. 
 
 ## Status
 
-`0.3.5`: index, injection, auto rows, event cards, chatter and emotion filtering, event-level digest (time anchor / type / tags), card matching with `mergePolicy`, settings page (schema-driven, applies live), chain import, self-check, and English/Chinese with system-language detection.
+`0.4.0`: built-in event extraction — the plugin decodes DSH's own `.jsonl.zstd` session logs itself (incremental byte cursors, fake-frame-safe, baseline on first run), so no companion plugin is required; `fragmentSource` / `sessionScanDays` / `includeAssistant` settings, `event_digest(source)` re-scan, plus everything from 0.3.5 (index, injection, auto rows, event cards, chatter and emotion filtering, card matching with `mergePolicy`, settings page, chain import, self-check, English/Chinese with system-language detection).
 
 Roadmap at the end of [docs/DESIGN.md](docs/DESIGN.md).
 

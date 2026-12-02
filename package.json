@@ -1,7 +1,7 @@
 {
   "name": "dsh-memory-map",
-  "version": "0.3.5",
-  "description": "A memory map for DeepSeek Harness: a few dozen pointer rows injected each turn, plus one event card per real event, plan or project. Local files only; no vectors, no API calls.",
+  "version": "0.4.0",
+  "description": "A memory map for DeepSeek Harness: a few dozen pointer rows injected each turn, plus one event card per real event, plan or project. Reads DSH session logs itself, so no companion plugin is needed. Local files only; no vectors, no API calls.",
   "icon": "icon.svg",
   "author": "jinlingfang-lab",
   "keywords": [
@@ -12,7 +12,8 @@
     "index",
     "event-card",
     "retrieval",
-    "digest"
+    "digest",
+    "session-log"
   ],
   "license": "MIT",
   "type": "module",
@@ -43,10 +44,10 @@
     "docs"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22.15"
   },
   "scripts": {
-    "check": "node --check lib/index.js && node --check lib/config.js && node --check lib/store.js && node --check lib/events.js && node --check lib/noise.js && node --check lib/digest.js && node --check lib/inject.js && node --check lib/doctor.js && node --check lib/adapters/chain.js",
+    "check": "node --check lib/index.js && node --check lib/config.js && node --check lib/store.js && node --check lib/events.js && node --check lib/noise.js && node --check lib/digest.js && node --check lib/inject.js && node --check lib/doctor.js && node --check lib/i18n.js && node --check lib/adapters/chain.js && node --check lib/adapters/session.js",
     "test": "node --test",
     "doctor": "node bin/doctor.mjs"
   },
@@ -67,3 +68,4 @@
     "@deepseek-ai/schemastery": "^3.18.4"
   }
 }
+

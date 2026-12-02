@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Memory Map",
-    "description": "A memory map for DeepSeek Harness: a few dozen pointer rows injected each turn, plus one event card per real event, plan or project. Local files only; no vectors, no API calls.",
+    "description": "A memory map for DeepSeek Harness: a few dozen pointer rows injected each turn, plus one event card per real event, plan or project. Reads DSH session logs directly, so no companion plugin is needed. Local files only; no vectors, no API calls.",
     "detail": "README.md"
   }
 }

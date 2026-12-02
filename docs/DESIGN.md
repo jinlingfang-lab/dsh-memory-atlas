@@ -161,7 +161,7 @@
 
 发布前至少跑通这几条：
 
-1. `memory_doctor` 十项无 FAIL；
+1. `memory_doctor` 十二项无 FAIL；
 2. 空目录首启 → 注入为空、不报错；
 3. `index_add` 两次同内容 → 第二次 `added:false`；
 4. `index_import --dryRun` 数与实际新增对得上；
@@ -194,11 +194,42 @@
 
 验收：`language: 'en'` 下注入首行是 `## Memory map`、计划行标 `·plan`、doctor 尾行 `Result: ...`；`language: 'zh'` 下与 0.3.4 的输出逐字一致。
 
-## 12. 路线图
+## 12. 片段源契约（内置会话档）
+
+上一版唯一的片段来自 `dsh-chain` 的 `chains.jsonl`，新机器不装 chain 就没有输入。0.4 把输入换成 DSH 自己落的会话档，`chain` 降为可选项。
+
+**文件**：`$DSH_HOME/sessions/<工作区>/<会话>/session*.jsonl.zstd`（同一目录下还有 `session.v4.jsonl.zstd` 与 `session-<uuid>.jsonl.zstd` 两种命名）。
+
+**格式与解析**：
+
+1. 追加写，每条记录一个独立 zstd 帧，帧里一行 JSON；记录形如 `{ type: 'user/message' | 'assistant/message', time: 毫秒, data: { content: [{ type: 'text', text }] } }`。
+2. 帧边界按 zstd 块头算：帧头描述符 → 可选窗口/字典/内容长度 → 逐块读 3 字节块头（末块位、块类型、块长）→ 可选校验和。**不能用"下一个魔数"切帧**：压缩数据里会撞上魔数，`zstdDecompressSync` 又只解第一帧，切错就静默丢记录。
+3. `frameEnd` 返回 -1 表示假帧头或文件正在写（半帧）：跳过该候选，游标停在最后一条真帧尾，下一轮重读。
+4. 每个文件记一个字节游标（`state.cursors`），下一轮只解 `subarray(cursor)`；文件缩短（被重写）时游标失效，整份重读。游标表只留最近 200 个档。
+
+**抽取规则**：
+
+- 只收 `type` 文本片段；图片、思考、工具块不算。
+- 丢掉宿主注入：`<system-reminder>`、`<agent-*>`、`Current runtime context`、`Instructions from:`、`[MNEMON]` / `MNEMON RUNTIME`、`[SCHEDULE REMINDER`、`[dsh-mnem*`、`Time sampled while preparing`、`Base directory for this skill` 等——那些不是"用户说过的话"。
+- 空白压平，短于 8 字丢掉；长于 280 字截到最近的句号/问号/叹号，避免一段粘贴的长文吃掉整次归档的字符预算。
+- 助手消息默认不收（`includeAssistant: false`）：计划和经历几乎都在用户侧。
+- 跨文件按 `role|text` 去重；按时间升序；一次最多取最近 240 段。
+- 只扫最近 `sessionScanDays`（默认 7）天动过的档，最多 100 个文件。
+
+**基线**：状态文件里没有游标时（第一次跑，或换了数据目录），只把各档末尾记成起点，不产候选——不把过去的聊天翻成一批旧卡。手动 `event_digest(source: "session")` 可强制重扫。
+
+**源选择**：`fragmentSource` = `auto`（默认，先 session，session 一条都给不出时退回 `chainFile`）/ `session` / `chain` / `off`。`auto` 的退回条件只看"这次有没有片段"，不看目录是否存在——老版 DSH 没落盘、`DSH_HOME` 被挪走都能兜住。
+
+**只读**：会话档、`chains.jsonl` 一律只读；插件只写 `memoryDir` 下的索引、卡、日志、待归档与状态文件。
+
+验收：真实 10 MB 会话档全解 6500+ 条记录（约 0.3 秒），基线后追加两条用户消息 → 产出「计划·去南京考雅思」「事件·徒步」两条候选；假帧头只跳过该帧、游标停在最后一条真帧尾；首次跑 `created=0`，第二次跑只解新增帧。
+
+## 13. 路线图
 
 - `0.2` 事件级归档（闲聊过滤 + 断句 + 聚团 + 候选确认）、`event:`
-- `0.3` 现版：情绪排除、时间锚（上个月/下周/11月5号）、单条成事、类型（事件/计划/项目）、卡标签、并卡策略
+- `0.3` 情绪排除、时间锚（上个月/下周/11月5号）、单条成事、类型（事件/计划/项目）、卡标签、并卡策略
 - `0.3.5` 双语：插件页 locale、设置页字典、运行时 `i18n`，跟随系统语言
-- `0.4` 互链：`event:` 与 `chain:` 双向引用，按事件类别分配注入额度
-- `0.5` 套件：`dsh-memory-map` 作为 bundle，把 chain / mnemon 的安装与配置一并接管
-- `0.6` 工具化：`dsh-memory-doctor` 独立 CLI、迁移命令、覆盖率报告
+- `0.4` 现版：内置会话档片段源（增量游标、假帧头容错、首次基线），不再依赖 chain
+- `0.5` 互链：`event:` 与 `chain:` 双向引用，按事件类别分配注入额度
+- `0.6` 套件：`dsh-memory-map` 作为 bundle，把 chain / mnemon 的安装与配置一并接管
+- `0.7` 工具化：`dsh-memory-doctor` 独立 CLI、迁移命令、覆盖率报告
