@@ -4,3 +4,14 @@ node_modules/
 Thumbs.db
 tmp/
 coverage/
+
+# 本机跑起来后生成的真身数据，不进公开仓库
+pending.jsonl
+index.jsonl
+index.md
+events/
+logs/
+.loop-state.json
+
+# 备份文件（从 dsh-indexer 迁移时留下的）
+*.bak-*

@@ -43,12 +43,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/CHANGE-ME/dsh-memory-map.git"
+    "url": "git+https://github.com/jinlingfang-lab/dsh-memory-map.git"
   },
   "bugs": {
-    "url": "https://github.com/CHANGE-ME/dsh-memory-map/issues"
+    "url": "https://github.com/jinlingfang-lab/dsh-memory-map/issues"
   },
-  "homepage": "https://github.com/CHANGE-ME/dsh-memory-map#readme",
+  "homepage": "https://github.com/jinlingfang-lab/dsh-memory-map#readme",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
