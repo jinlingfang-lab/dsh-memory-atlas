@@ -8,5 +8,5 @@
         autoIndex: true
         digestMode: agent
         digestEvery: 5
-        # ask = 拿不准就挂起等人确认；conservative = 并进最相近的卡
+        # 也可以在 DSH 插件设置页里改这些值（需 schemastery）
         mergePolicy: ask

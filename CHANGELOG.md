@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.2 — 2026-12-02
+
+把「并卡策略」搬到设置页，用户不用改文件。
+
+### 新增
+- **设置页**：导出 schemastery 的 `Config`（带 `.volatile()`），DSH 插件设置页直接出现表单——
+  `mergePolicy` 二选一（`ask` / `conservative`）、`digestMode` 三选一、`digestEvery`、
+  注入行数/字符、`injectFreshDays`、`autoIndex`。改完即时生效，无需重启。
+- schemastery 作为可选依赖：没装就退化成无表单，插件照常工作；`memory_doctor` 新增「设置页」一项。
+- 插件页说明改为具体行为描述（索引行 + 每件事一张卡，纯本地、不调 API）。
+
+### 变更
+- 路径类参数不放进表单：它们与机器绑定，换机即失效，继续交给 `DSH_HOME` / `DSH_MEMORY_DIR`。
+
 ## 0.3.1 — 2026-12-02
 
 同一件事不要开第二张卡。

@@ -364,6 +364,21 @@ test('关掉的卡被追加：自动回到 open', () => {
   assert.equal(readFileSync(a.path, 'utf8').split('\n').filter((l) => l.startsWith('- 2026-')).length, 2);
 });
 
+test('设置页：schema 可选，没有 schemastery 也不影响加载', async () => {
+  const mod = await import('../lib/index.js');
+  const cfg = await import('../lib/config.js');
+  assert.equal(typeof cfg.settingsSchemaReady, 'boolean');
+  if (cfg.settingsSchemaReady) {
+    assert.ok(mod.Config && (typeof mod.Config === 'function' || typeof mod.Config === 'object'),
+      '有 schemastery 时应导出 schema');
+  } else {
+    assert.equal(mod.Config, undefined, '没有 schemastery 时 Config 应为 undefined');
+  }
+  const opts = resolveOptions({ mergePolicy: 'conservative', digestMode: 'rules' }, { DSH_HOME: tempDir() });
+  assert.equal(opts.mergePolicy, 'conservative');
+  assert.equal(opts.digestMode, 'rules');
+});
+
 test('自检：空目录没有 FAIL', () => {
   const dir = tempDir();
   const opts = resolveOptions({ memoryDir: dir, chainFile: false }, { DSH_HOME: dir });

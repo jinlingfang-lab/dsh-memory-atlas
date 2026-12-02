@@ -147,6 +147,17 @@ pnpm add dsh-memory-map
 | `injectFreshDays` | `30` | 只带最近多少天的行 |
 | `categories` | `学习 / 生活 / 系统` | 事件类别，可换成你自己的 |
 
+### 设置页（不用改文件）
+
+装好 `@deepseek-ai/schemastery` 之后，插件会导出一个 `Config` schema，DSH 的插件设置页里
+直接出现这几项：`mergePolicy`（`ask` / `conservative` 二选一）、`digestMode`、
+`digestEvery`、注入行数与字符预算、`injectFreshDays`、`autoIndex`。
+
+改完即时生效，不用重启：每轮注入前都会重新 `resolveOptions` 一次。
+没装 schemastery 也不会坏，只是没有表单，全部走默认值——自检的「设置页」一项会告诉你装没装。
+
+路径类参数故意**不放进表单**：它们跟机器绑定，换台电脑就失效，适合用 `DSH_HOME` / `DSH_MEMORY_DIR` 环境变量。
+
 ## 工具
 
 | 工具 | 作用 |
@@ -201,8 +212,8 @@ npx dsh-memory-doctor
 
 ## 状态
 
-`0.3.1`：索引、注入、自动补行、事件卡、闲聊与情绪过滤、事件级候选归档（含时间锚 / 类型 / 标签）、
-并卡匹配与 `mergePolicy`（保守并卡 / 拿不准先问）、chain 导入、自检可用。
+`0.3.2`：索引、注入、自动补行、事件卡、闲聊与情绪过滤、事件级候选归档（含时间锚 / 类型 / 标签）、
+并卡匹配与 `mergePolicy`、设置页（schema 驱动，改完即时生效）、chain 导入、自检可用。
 路线图见 [docs/DESIGN.md](docs/DESIGN.md) 末尾。
 
 ## License

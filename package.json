@@ -1,7 +1,8 @@
 {
   "name": "dsh-memory-map",
-  "version": "0.3.1",
-  "description": "Memory map for DeepSeek Harness: a pointer index plus event cards that keep long-term memory findable without stuffing it into every prompt.",
+  "version": "0.3.2",
+  "description": "A memory map for DeepSeek Harness: a few dozen pointer rows injected each turn, plus one event card per real event, plan or project. Local files only; no vectors, no API calls.",
+  "author": "jinlingfang-lab",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -53,5 +54,8 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.4"
   }
 }
