@@ -8,3 +8,5 @@
         autoIndex: true
         digestMode: agent
         digestEvery: 5
+        # ask = 拿不准就挂起等人确认；conservative = 并进最相近的卡
+        mergePolicy: ask

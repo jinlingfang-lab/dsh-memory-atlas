@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { resolveOptions } from '../lib/config.js';
 import { addRow, inspectRows, markStale, readRows, renderMarkdown, searchRows } from '../lib/store.js';
 import { buildInjection, measureInjection } from '../lib/inject.js';
-import { closeEvent, listEvents, logEvent } from '../lib/events.js';
+import { closeEvent, listEvents, logEvent, matchCards } from '../lib/events.js';
 import { buildEpisodes, condense, isNoise, parseWhen, terms } from '../lib/noise.js';
 import { discardPending, filePending, intake, listPending, pendingHint } from '../lib/digest.js';
 import { importChainRows, readChainRecords } from '../lib/adapters/chain.js';
@@ -294,6 +294,74 @@ test('归档产物：卡头带类型与时间，索引日期用事件日期', ()
   const row = readRows(loc)[0];
   assert.equal(row.date, '2026-12-07', '索引日期应是计划日');
   assert.equal(row.kind, 'plan');
+});
+
+test('并卡匹配：卡名优先，只靠标签只能算弱命中', () => {
+  const dir = tempDir();
+  const eventDir = join(dir, 'events');
+  logEvent(eventDir, { title: '记忆索引改造', category: '系统', line: '补覆盖', tags: ['索引'] });
+  logEvent(eventDir, { title: '晚饭', category: '生活', line: '吃牛肉面', tags: ['吃饭'] });
+
+  const same = matchCards(eventDir, { title: '记忆索引改造', tags: ['索引'] });
+  assert.equal(same.length, 1);
+  assert.equal(same[0].title, '记忆索引改造');
+  assert.equal(same[0].score, 4, '卡名 1 + 标签 1×3');
+
+  const weak = matchCards(eventDir, { title: '索引插件', tags: ['索引', '插件'] });
+  assert.equal(weak[0].keyHits, 1, '只有一个标签重合');
+  assert.equal(weak[0].titleHits, 0, '卡名不同');
+  assert.equal(matchCards(eventDir, { title: '无关的事', tags: ['旅行'] }).length, 0);
+});
+
+test('并卡策略 ask：拿不准就挂起，给建议卡名，不硬并', () => {
+  const dir = tempDir();
+  const chainFile = join(dir, 'chains.jsonl');
+  const opts = resolveOptions({ memoryDir: dir, chainFile, digestMode: 'rules' }, { DSH_HOME: dir });
+  logEvent(opts.eventDir, { title: '记忆索引改造', category: '系统', line: '补覆盖', tags: ['索引'] });
+  writeFragments(chainFile, [
+    '索引插件的覆盖范围还得再补一轮，顺便把事件卡的标签也带上',
+    '索引插件现在每五轮做一次事件分类，标签命不中就挂起等人确认',
+  ]);
+
+  const r = intake(opts, { force: true });
+  assert.equal(r.filed, 0, 'ask 策略下弱命中不该自动成卡');
+  assert.ok(r.created >= 1);
+  const cand = listPending(opts)[0];
+  assert.equal(cand.suggest, '记忆索引改造');
+  assert.equal(cand.matchKind, 'weak');
+  assert.equal(listEvents(opts.eventDir).length, 1, '不该多出一张卡');
+  assert.equal(readRows(locOf(opts)).length, 0, '挂起期间不落索引');
+});
+
+test('并卡策略 conservative：同一件事并进旧卡，卡名复用', () => {
+  const dir = tempDir();
+  const chainFile = join(dir, 'chains.jsonl');
+  const opts = resolveOptions({
+    memoryDir: dir, chainFile, digestMode: 'rules', mergePolicy: 'conservative',
+  }, { DSH_HOME: dir });
+  const first = logEvent(opts.eventDir, { title: '记忆索引改造', category: '系统', line: '补覆盖', tags: ['索引'] });
+  writeFragments(chainFile, [
+    '索引插件的覆盖范围还得再补一轮，顺便把事件卡的标签也带上',
+    '索引插件现在每五轮做一次事件分类，标签命不中就挂起等人确认',
+  ]);
+
+  const r = intake(opts, { force: true });
+  assert.equal(r.filed, 1);
+  assert.equal(listEvents(opts.eventDir).length, 1, '同一件事只该有一张卡');
+  assert.equal(readRows(locOf(opts))[0].word, '记忆索引改造');
+  const card = readFileSync(first.path, 'utf8');
+  assert.match(card, /更新: /);
+  assert.equal(card.split('\n').filter((l) => l.startsWith('- 2026-')).length, 2, '新进展要追加到时间线');
+});
+
+test('关掉的卡被追加：自动回到 open', () => {
+  const dir = tempDir();
+  const eventDir = join(dir, 'events');
+  const a = logEvent(eventDir, { title: '修电脑', category: '系统', line: '风扇不转' });
+  closeEvent(eventDir, '修电脑');
+  logEvent(eventDir, { title: '修电脑', category: '系统', line: '又换了电源' });
+  assert.equal(listEvents(eventDir)[0].state, 'open');
+  assert.equal(readFileSync(a.path, 'utf8').split('\n').filter((l) => l.startsWith('- 2026-')).length, 2);
 });
 
 test('自检：空目录没有 FAIL', () => {

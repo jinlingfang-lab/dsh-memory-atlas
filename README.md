@@ -67,6 +67,25 @@
 
 没有片段源（不装 chain、`chainFile: false`）时，归档自动不跑，其余功能照常。
 
+### 同一件事别开第二张卡：`mergePolicy`
+
+聊"索引插件"可能起出"索引插件""索引补覆盖""记忆索引改造"三个名字，分散成三张卡，地图就废了。
+落卡前会先拿候选的**标题 + 标签**和已有卡比：
+
+- 同名，或单标签候选命中同名标签 → 算**有把握**，直接并进那张卡（补一行时间线，索引词用旧卡名）；
+- 多标签候选必须同一张卡命中 ≥2 个标签才算有把握，避免一句话横跨两件事被硬并；
+- 打平（几张卡同分）永远不猜。
+
+有把握时怎么并、拿不准时怎么办，由 `mergePolicy` 决定：
+
+| 值 | 行为 | 适合谁 |
+|---|---|---|
+| `ask`（默认） | 拿不准就**挂起**，候选上带 `suggestCard`，由模型/人一句 `event_file(title=建议卡名)` 决定并还是新建 | 想让地图一直干净、不怕多问一句 |
+| `conservative` | 拿不准也**并进最相近的那张卡** | 宁可有几张卡糊在一起，也不要一地碎卡 |
+
+`conservative` 只影响弱命中 / 打平；连一个标签都没命中时仍按 `digestMode` 走（`rules` 建新卡，`agent` 挂起）。
+两种策略都会在追加到已关闭的卡时把它改回 `open`——有新进展就不该继续关着。
+
 ## 安装
 
 ### 方式一：本地目录（开发 / 自己用）
@@ -92,6 +111,7 @@ git clone <你的仓库> dsh-memory-map
         autoIndex: true
         digestMode: agent
         digestEvery: 5
+        mergePolicy: ask
 ```
 
 > 注意必须用 `- insert:` 包一层，直接写 `- id:` 会被当成"覆盖已有条目"，启动时报
@@ -121,6 +141,7 @@ pnpm add dsh-memory-map
 | `removeTools` | `mnemon_forget` | 删除成功后同步删索引行 |
 | `digestMode` | `agent` | 归档模式：`agent` 只产候选 / `rules` 直接成卡 / `off` 关闭 |
 | `digestEvery` | `5` | 攒够几段片段归一次档；`0` 关闭 |
+| `mergePolicy` | `ask` | 拿不准时：`ask` 挂起等人确认 / `conservative` 并进最相近的卡 |
 | `injectMaxRows` | `40` | 每轮最多带几行 |
 | `injectMaxChars` | `2600` | 每轮最多带几个字符 |
 | `injectFreshDays` | `30` | 只带最近多少天的行 |
@@ -136,8 +157,8 @@ pnpm add dsh-memory-map
 | `index_import` | 从 chain 风格的 JSONL 批量建行（`dryRun` 先看数量） |
 | `memory_doctor` | 自检：路径、权限、JSONL 完整性、重复词、失效、事件卡、注入体积 |
 | `event_log` / `event_close` / `event_list` | 一件事一张卡，时间线追加，可关闭 |
-| `event_digest` | 看归档候选：类型、时间锚、标签、一句话、几段原话样本 |
-| `event_file` | 确认一条候选 → 写事件卡 + 补一行索引（可改标题/类别/一句话/类型/时间/标签） |
+| `event_digest` | 看归档候选：类型、时间锚、标签、一句话、几段原话样本，以及疑似已有卡 |
+| `event_file` | 确认一条候选 → 写事件卡 + 补一行索引（可改标题/类别/一句话/类型/时间/标签）；标题和已有卡同名就追加进那张 |
 | `event_discard` | 丢掉不值得记的候选 |
 
 自带 `index_import` 的原因：大多数人第一次装的时候，记忆库里已经有几百条了。
@@ -180,7 +201,8 @@ npx dsh-memory-doctor
 
 ## 状态
 
-`0.3.0`：索引、注入、自动补行、事件卡、闲聊与情绪过滤、事件级候选归档（含时间锚 / 类型 / 标签）、chain 导入、自检可用。
+`0.3.1`：索引、注入、自动补行、事件卡、闲聊与情绪过滤、事件级候选归档（含时间锚 / 类型 / 标签）、
+并卡匹配与 `mergePolicy`（保守并卡 / 拿不准先问）、chain 导入、自检可用。
 路线图见 [docs/DESIGN.md](docs/DESIGN.md) 末尾。
 
 ## License
