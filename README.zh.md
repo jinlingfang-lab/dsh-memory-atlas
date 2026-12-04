@@ -132,7 +132,7 @@ pnpm add dsh-memory-atlas
 
 > 如果你的 npm 客户端走的是淘宝镜像、而镜像还没同步到这个包，这次安装临时加 `--registry=https://registry.npmjs.org`。
 >
-> 包内已在 `package.json` 的 `dsh.patch` 里声明了 `cordis.patch.yml`，DSH 安装时会读它，不用手写 YAML。你 profile 里如果之前手写过 `memory-index` 条目，先把那份删掉，免得两处都插。
+> 包内自带 `cordis.patch.yml`（`package.json` 的 `dsh.bundle.patch`）。装完插件页如果没出现「记忆图册」这一行，说明 profile 里还缺 `memory-index` 条目，按下面方式三的 YAML 补一段就好；profile 里如果**已经**有手写的 `memory-index`，别再加第二份，否则会重复插入。
 
 ### 方式二：从 GitHub 装（registry 同步不过去时）
 
@@ -140,7 +140,7 @@ pnpm add dsh-memory-atlas
 pnpm add github:jinlingfang-lab/dsh-memory-atlas
 ```
 
-DSH 同样读包内声明的补丁；profile 里若有旧的 `memory-index` 条目，也先删掉。
+DSH 同样读包内自带的补丁；缺 `memory-index` 条目时按方式三的 YAML 补一段，已有时别重复加。
 
 ### 方式三：本地目录（改代码 / 自己调试）
 

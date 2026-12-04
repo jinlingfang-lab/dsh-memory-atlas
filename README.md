@@ -100,7 +100,7 @@ pnpm add dsh-memory-atlas
 
 > If your npm client points at a mirror (npmmirror and friends) that has not synced the package yet, add `--registry=https://registry.npmjs.org` for this one install.
 >
-> The package declares `cordis.patch.yml` under `dsh.patch` in `package.json`, so DSH reads it during install — no hand-written YAML needed. If your profile still carries a hand-written `memory-index` entry from an earlier version, delete that one first, or both get inserted.
+> The package ships `cordis.patch.yml` (declared as `dsh.bundle.patch` in `package.json`). If the plugin page shows no "Memory Atlas" row after installing, the profile still lacks the `memory-index` entry — add the YAML from the local-directory section below. If it already has a hand-written `memory-index`, do not add a second one.
 
 ### From GitHub (when the registry lags)
 
@@ -108,7 +108,7 @@ pnpm add dsh-memory-atlas
 pnpm add github:jinlingfang-lab/dsh-memory-atlas
 ```
 
-DSH reads the bundled patch the same way; drop any stale hand-written `memory-index` entry from the profile first.
+DSH reads the bundled patch the same way; add the YAML from below only if the `memory-index` entry is missing, and never twice.
 
 ### Local directory (editing code, debugging)
 
