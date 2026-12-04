@@ -1,7 +1,7 @@
 {
-  "name": "dsh-memory-map",
-  "version": "0.6.1",
-  "description": "A memory map for DeepSeek Harness: a few dozen pointer rows injected each turn, plus one event card per real event, plan or project. Reads DSH session logs itself, so no companion plugin is needed. Local files only; no vectors, no API calls.",
+  "name": "dsh-memory-atlas",
+  "version": "0.7.0",
+  "description": "A memory atlas for DeepSeek Harness: a few dozen pointer rows injected each turn, plus one event card per real event, plan or project. Reads DSH session logs itself, so no companion plugin is needed. Local files only; no vectors, no API calls.",
   "icon": "icon.svg",
   "author": "jinlingfang-lab",
   "keywords": [
@@ -16,6 +16,10 @@
     "session-log"
   ],
   "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -56,12 +60,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jinlingfang-lab/dsh-memory-map.git"
+    "url": "git+https://github.com/jinlingfang-lab/dsh-memory-atlas.git"
   },
   "bugs": {
-    "url": "https://github.com/jinlingfang-lab/dsh-memory-map/issues"
+    "url": "https://github.com/jinlingfang-lab/dsh-memory-atlas/issues"
   },
-  "homepage": "https://github.com/jinlingfang-lab/dsh-memory-map#readme",
+  "homepage": "https://github.com/jinlingfang-lab/dsh-memory-atlas#readme",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

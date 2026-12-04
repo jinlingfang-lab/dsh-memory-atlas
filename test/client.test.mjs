@@ -50,7 +50,7 @@ test('client half registers under the package name', () => {
 test('client half declares its services and the row key', () => {
   const { exports } = loadClient();
   assert.deepEqual(exports.inject, ['slots', 'locale']);
-  assert.equal(exports.ROW_KEY, 'dsh-memory-map#memory-index');
+  assert.equal(exports.ROW_KEY, 'dsh-memory-atlas#memory-index');
   assert.deepEqual(exports.POLICIES, ['ask', 'conservative']);
 });
 
@@ -84,7 +84,7 @@ test('apply registers the dictionary and the row config slot', () => {
 
   assert.equal(registered.length, 1);
   assert.equal(registered[0].options.name, 'plugins.row.config');
-  assert.equal(registered[0].options.key, 'dsh-memory-map#memory-index');
+  assert.equal(registered[0].options.key, 'dsh-memory-atlas#memory-index');
   assert.equal(registered[0].options.locale, 'dshMemoryMap');
   assert.equal(typeof registered[0].component, 'function');
 });

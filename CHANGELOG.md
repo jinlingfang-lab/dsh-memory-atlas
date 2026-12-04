@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 — 2026-12-04
+
+改名与 npm 发布。原包名 `dsh-memory-map` 在 npm 上已被他人占用，改发 `dsh-memory-atlas`（中文名「记忆图册」）。
+
+### 改名
+- npm 包名 `dsh-memory-map` → `dsh-memory-atlas`；`cordis.patch.yml` 的 `name`、浏览器半区注册的 `id` 与行键 `dsh-memory-atlas#memory-index` 同步改，否则安装后插件行不出现。
+- 显示名：`Memory Map` → `Memory Atlas`，中文「记忆地图」→「记忆图册」（`locale/*.json`、`lib/config.js` 设置项描述）。
+- 注入首行 `## Memory map (pointers, not records)` → `## Memory Atlas (pointers, not records)`；中文注入开头仍是「记忆索引」，语义未变。
+- 文档、注释、测试断言里的旧名一并替换。
+
+### 发布
+- `package.json` 增加 `publishConfig`：`access: public`（scoped 之外的公共包显式声明）+ `registry: https://registry.npmjs.org/`，避免本机默认源是淘宝镜像时把发布打到只读镜像上。
+- 版本升到 `0.7.0`，作为 npm 上第一个正式版本。
+
 ## 0.6.1 — 2026-12-02
 
 只改文档与元信息，代码不动。补齐发布前最容易踩的三件事：DSH 版本要求、装完怎么验、npm 到底有没有。
@@ -7,7 +21,7 @@
 ### 文档
 - 双语 README 新增「要求」表：DSH `>=0.2.1-rc.2`（实测 `0.2.2-rc.1`）、Node `>=22.15`、schemastery 可选、dsh-chain 可选，并说明各自为什么需要。
 - 双语 README 新增「装完怎么验证真的生效」六步：重启新开会话 → 插件页版本与运行状态 → `memory_doctor` 12 项无 fail → 终端 `npx dsh-memory-doctor` → `index.md` 落盘与注入 → 可选看 `pending.jsonl`；每步都写了「不对时应看到什么」。
-- 安装方式二从 `pnpm add dsh-memory-map` 改成 `pnpm add github:jinlingfang-lab/dsh-memory-map`，并明确标注**尚未发布到 npm**（`npm view` 目前 404），避免读者照着一条必然失败的命令装。
+- 安装方式二从 `pnpm add dsh-memory-atlas` 改成 `pnpm add github:jinlingfang-lab/dsh-memory-atlas`，并明确标注**尚未发布到 npm**（`npm view` 目前 404），避免读者照着一条必然失败的命令装。
 
 ### 元信息
 - `package.json` 的 `engines` 补 `dsh: ">=0.2.1-rc.2"`，与 README 表一致，安装器可以提前拦掉过老的 DSH。
@@ -244,7 +258,7 @@
 - 测试（`node --test`）。
 
 ### 变更
-- 插件 id 从 `indexer` 改为 `memory-index`，包名 `dsh-memory-map`。
+- 插件 id 从 `indexer` 改为 `memory-index`，包名 `dsh-memory-atlas`。
 - 索引文件默认改为 ASCII 名 `index.md` / `index.jsonl`；老数据可用 `indexFile` / `storeFile` 指回原路径。
 - 日志目录跟随 `memoryDir`，不再写死。
 - `renderMarkdown` 头部去掉个人项目名。

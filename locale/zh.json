@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "记忆地图",
-    "description": "给 DeepSeek Harness 画一张记忆地图：每轮注入几十行指针，一件真事、计划或项目一张事件卡。直接读 DSH 的会话档，不用另装插件。纯本地文件，不用向量、不调 API。",
+    "title": "记忆图册",
+    "description": "给 DeepSeek Harness 画一张记忆图册：每轮注入几十行指针，一件真事、计划或项目一张事件卡。直接读 DSH 的会话档，不用另装插件。纯本地文件，不用向量、不调 API。",
     "detail": "README.zh.md"
   }
 }

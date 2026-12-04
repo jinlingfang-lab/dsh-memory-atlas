@@ -577,12 +577,12 @@ test('双语：注入、索引表头、自检报告跟着语言走', () => {
   const enText = buildInjection(loc, enOpts, { preface: 'PRE' });
   assert.match(zhText, /## 记忆索引/);
   assert.match(zhText, /·计划/);
-  assert.match(enText, /## Memory map/);
+  assert.match(enText, /## Memory Atlas/);
   assert.match(enText, /· plan/);
   assert.notEqual(zhText, enText);
 
   renderMarkdown(loc, 'en');
-  assert.match(readFileSync(zhOpts.indexFile, 'utf8'), /^# Memory map/m);
+  assert.match(readFileSync(zhOpts.indexFile, 'utf8'), /^# Memory Atlas/m);
   renderMarkdown(loc, 'zh');
   assert.match(readFileSync(zhOpts.indexFile, 'utf8'), /^# 记忆索引/m);
 

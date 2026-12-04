@@ -1,4 +1,4 @@
-# dsh-memory-map
+# dsh-memory-atlas
 
 > 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的记忆**地图**。
 > 一行一条指针：词 / 一句话 / 出处。它不存正文，只回答「这件事记在哪」。
@@ -125,13 +125,13 @@
 
 ```bash
 cd ~/.dsh/plugins
-git clone <你的仓库> dsh-memory-map
+git clone <你的仓库> dsh-memory-atlas
 ```
 
 在 profile 的 `package.json` 里加依赖：
 
 ```json
-"dsh-memory-map": "file:C:/Users/<you>/.dsh/plugins/dsh-memory-map"
+"dsh-memory-atlas": "file:C:/Users/<you>/.dsh/plugins/dsh-memory-atlas"
 ```
 
 在 profile 的 `cordis.patch.yml` 末尾加：
@@ -139,7 +139,7 @@ git clone <你的仓库> dsh-memory-map
 ```yaml
 - insert:
     - id: memory-index
-      name: dsh-memory-map
+      name: dsh-memory-atlas
       config:
         autoIndex: true
         digestMode: agent
@@ -153,10 +153,10 @@ git clone <你的仓库> dsh-memory-map
 ### 方式二：从 GitHub 装（推荐）
 
 ```bash
-pnpm add github:jinlingfang-lab/dsh-memory-map
+pnpm add github:jinlingfang-lab/dsh-memory-atlas
 ```
 
-> **这个包还没有发布到 npm**：`npm view dsh-memory-map` 目前是 404，所以 `pnpm add dsh-memory-map` 会失败。
+> **这个包还没有发布到 npm**：`npm view dsh-memory-atlas` 目前是 404，所以 `pnpm add dsh-memory-atlas` 会失败。
 > 发布之后再补 npm 这一种装法；在那之前用 GitHub 或上面的本地目录。
 
 然后把上面那段 `- insert:` 原样贴进 `cordis.patch.yml`，重启 DSH。插件清单变更不热加载。
@@ -169,11 +169,11 @@ pnpm add github:jinlingfang-lab/dsh-memory-map
 按顺序做，每步都有明确的"不对时应看到什么"：
 
 1. **重启并新开会话**。别在旧会话里验收——旧会话的工具表还是安装前的。
-2. **看插件页**：侧栏「插件」→ 记忆地图，标题旁应有版本号（`v0.6.x`），组件行显示「运行中」；
+2. **看插件页**：侧栏「插件」→ 记忆图册，标题旁应有版本号（`v0.6.x`），组件行显示「运行中」；
    点组件行能打开并卡策略表单，说明浏览器半区也加载了。
 3. **在会话里调 `memory_doctor`**：应返回 12 项检查、没有 `fail`。重点看四项——`Node 版本`、`记忆目录可写`、`索引真身`、`JSONL 完整性`；第一次装 `索引真身` 是 `warn`（"还没有索引文件"）属于正常。
-4. **在终端跑一遍**：`npx dsh-memory-doctor`（或 `node ~/.dsh/profiles/desktop/node_modules/dsh-memory-map/bin/doctor.mjs`），应输出同样的检查，`ok: true`。
-5. **看落盘**：让模型调一次 `index_add`（比如"把「开始用记忆地图」记进索引"），然后看 `~/.dsh/memory/index.md` 是否出现、内容里有没有这一行；再问它"现在注入的地图开头是什么"，应能看到「记忆索引」。
+4. **在终端跑一遍**：`npx dsh-memory-doctor`（或 `node ~/.dsh/profiles/desktop/node_modules/dsh-memory-atlas/bin/doctor.mjs`），应输出同样的检查，`ok: true`。
+5. **看落盘**：让模型调一次 `index_add`（比如"把「开始用记忆图册」记进索引"），然后看 `~/.dsh/memory/index.md` 是否出现、内容里有没有这一行；再问它"现在注入的地图开头是什么"，应能看到「记忆索引」。
 6. **看自动归档（可选）**：正常聊几轮后 `~/.dsh/memory/pending.jsonl` 里应出现候选；没有片段源或只闲聊时为空是正常的。
 
 只要第 3、4 步都通过，插件本体就是好的；第 2 步不对通常是没重启或 DSH 版本低于 `0.2.1-rc.2`。
@@ -269,7 +269,7 @@ npx dsh-memory-doctor
 老版本的 `dsh-indexer` 是本包的前身，数据格式一致（JSONL 一行一条）。切换时：
 
 1. 配置里把 `indexFile` 指向原来的 `索引.md`，`storeFile` 指向 `索引.jsonl`；
-2. 从 profile 里删掉 `dsh-indexer` 的依赖和 patch 条目，换成 `dsh-memory-map`；
+2. 从 profile 里删掉 `dsh-indexer` 的依赖和 patch 条目，换成 `dsh-memory-atlas`；
 3. 重启，跑一次 `memory_doctor` 看行数对不对。
 
 不要同时挂两个，否则同一张表会被两个进程各写一份。

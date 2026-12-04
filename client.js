@@ -1,7 +1,7 @@
 /**
- * dsh-memory-map · 浏览器半区（client half）
+ * dsh-memory-atlas · 浏览器半区（client half）
  *
- * 只干一件事：在 DSH 插件页里，给 `dsh-memory-map#memory-index` 这一行长出一个
+ * 只干一件事：在 DSH 插件页里，给 `dsh-memory-atlas#memory-index` 这一行长出一个
  * 「配置」控件，点进去可以切换「拿不准的时候怎么办」——手动确认，还是保守并卡。
  *
  * 为什么不用打包：DSH 的客户端模块就是一个 CJS 工厂，React 由浏览器的模块表提供
@@ -18,7 +18,7 @@
  * 不能把插件页整页搞崩——这是 DSH 里 slot entry 崩了会连累整块的真实教训。
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-memory-map',
+  id: 'dsh-memory-atlas',
   factory(require) {
     const module = { exports: {} };
     const exports = module.exports;
@@ -29,7 +29,7 @@ window.__ModuleLoader__.load({
     /** 语言命名空间：注册给 client locale 服务，slot 上的 `t` 由此而来。 */
     const NS = 'dshMemoryMap';
     /** 这一行在插件页里的键：包名#行 id。行 id 来自 cordis.patch.yml。 */
-    const ROW_KEY = 'dsh-memory-map#memory-index';
+    const ROW_KEY = 'dsh-memory-atlas#memory-index';
     /** 两个可选值，与宿主 Config 的 union 保持一致。 */
     const POLICIES = ['ask', 'conservative'];
 
@@ -117,7 +117,7 @@ window.__ModuleLoader__.load({
         { style: { ...optionStyle, opacity: disabled ? 0.6 : 1 } },
         h('input', {
           type: 'radio',
-          name: 'dsh-memory-map-merge-policy',
+          name: 'dsh-memory-atlas-merge-policy',
           value,
           checked: draft === value,
           disabled,
@@ -205,12 +205,12 @@ window.__ModuleLoader__.load({
     const inject = ['slots', 'locale'];
 
     function apply(ctx) {
-      ctx.effect(() => ctx.locale.register(NS, dict), 'dsh-memory-map: dictionaries');
+      ctx.effect(() => ctx.locale.register(NS, dict), 'dsh-memory-atlas: dictionaries');
       ctx.effect(() => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
         name: 'plugins.row.config',
         key: ROW_KEY,
         locale: NS,
-      }, RowConfig)), 'dsh-memory-map: row config page');
+      }, RowConfig)), 'dsh-memory-atlas: row config page');
     }
 
     exports.NS = NS;

@@ -1,4 +1,4 @@
-# dsh-memory-map
+# dsh-memory-atlas
 
 > A **map** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) memory.
 > One pointer per row: a word, a one-liner, and where the full record lives. It never stores the body — it only answers "where is this kept".
@@ -93,13 +93,13 @@ Talking about "the index plugin" can produce three names — "index plugin", "in
 
 ```bash
 cd ~/.dsh/plugins
-git clone https://github.com/jinlingfang-lab/dsh-memory-map.git
+git clone https://github.com/jinlingfang-lab/dsh-memory-atlas.git
 ```
 
 Add the dependency to the profile's `package.json`:
 
 ```json
-"dsh-memory-map": "file:C:/Users/<you>/.dsh/plugins/dsh-memory-map"
+"dsh-memory-atlas": "file:C:/Users/<you>/.dsh/plugins/dsh-memory-atlas"
 ```
 
 Append this to the profile's `cordis.patch.yml`:
@@ -107,7 +107,7 @@ Append this to the profile's `cordis.patch.yml`:
 ```yaml
 - insert:
     - id: memory-index
-      name: dsh-memory-map
+      name: dsh-memory-atlas
       config:
         autoIndex: true
         digestMode: agent
@@ -120,10 +120,10 @@ Append this to the profile's `cordis.patch.yml`:
 ### From GitHub (recommended)
 
 ```bash
-pnpm add github:jinlingfang-lab/dsh-memory-map
+pnpm add github:jinlingfang-lab/dsh-memory-atlas
 ```
 
-> **Not published on npm yet**: `npm view dsh-memory-map` returns 404 right now, so `pnpm add dsh-memory-map` would fail. Use GitHub or the local-directory route above until the npm release lands.
+> **Not published on npm yet**: `npm view dsh-memory-atlas` returns 404 right now, so `pnpm add dsh-memory-atlas` would fail. Use GitHub or the local-directory route above until the npm release lands.
 
 Then paste the same `- insert:` block into `cordis.patch.yml` and restart DSH. Plugin inventory changes are not hot-loaded.
 
@@ -134,10 +134,10 @@ Then paste the same `- insert:` block into `cordis.patch.yml` and restart DSH. P
 Do these in order; each step names what a failure looks like.
 
 1. **Restart and open a new session.** Do not verify in an old session — its tool table predates the install.
-2. **Check the plugin page**: sidebar → Plugins → 记忆地图. The title should carry a version (`v0.6.x`) and the component row should say running; opening the row should show the merge-policy form, which proves the browser half loaded too.
+2. **Check the plugin page**: sidebar → Plugins → 记忆图册. The title should carry a version (`v0.6.x`) and the component row should say running; opening the row should show the merge-policy form, which proves the browser half loaded too.
 3. **Call `memory_doctor` in the session.** Expect 12 checks and no `fail`. Look at four of them: Node version, memory directory writable, index file, JSONL integrity. On a fresh install the index check is a `warn` ("no index file yet") — that is normal.
-4. **Run it from a terminal**: `npx dsh-memory-doctor` (or `node ~/.dsh/profiles/desktop/node_modules/dsh-memory-map/bin/doctor.mjs`). Expect the same checks and `ok: true`.
-5. **Check what lands on disk**: have the model call `index_add` once ("index 'started using the memory map'"), then look for `~/.dsh/memory/index.md` and that row inside it; then ask what the injected map starts with — 「记忆索引」 should be there.
+4. **Run it from a terminal**: `npx dsh-memory-doctor` (or `node ~/.dsh/profiles/desktop/node_modules/dsh-memory-atlas/bin/doctor.mjs`). Expect the same checks and `ok: true`.
+5. **Check what lands on disk**: have the model call `index_add` once ("index 'started using the memory atlas'"), then look for `~/.dsh/memory/index.md` and that row inside it; then ask what the injected map starts with — 「记忆索引」 should be there.
 6. **Optional, auto digest**: after a few real turns `~/.dsh/memory/pending.jsonl` should hold candidates; empty is normal when there is no fragment source or only small talk.
 
 If steps 3 and 4 pass, the plugin itself is healthy; a failing step 2 usually means DSH was not restarted or is older than `0.2.1-rc.2`.
@@ -227,7 +227,7 @@ You can also just ask the agent to call `memory_doctor` inside a session.
 `dsh-indexer` is this package's predecessor and uses the same JSONL format. To switch:
 
 1. point `indexFile` at the old `索引.md` and `storeFile` at `索引.jsonl`;
-2. remove `dsh-indexer` from the profile dependencies and patch entries, add `dsh-memory-map`;
+2. remove `dsh-indexer` from the profile dependencies and patch entries, add `dsh-memory-atlas`;
 3. restart, then run `memory_doctor` and check the row count.
 
 Do not mount both: two processes would write the same table.

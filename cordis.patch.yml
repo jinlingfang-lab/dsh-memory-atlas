@@ -1,10 +1,10 @@
-# dsh-memory-map — profile patch
+# dsh-memory-atlas — profile patch
 # 默认位置：$DSH_HOME/memory（可用 DSH_HOME / DSH_MEMORY_DIR 覆盖）
 # 片段默认读 $DSH_HOME/sessions 下的会话档，不需要另装插件；
 # 需要自定义时，把 memoryDir / sessionsDir / fragmentSource 等加进下面的 config。
 - insert:
     - id: memory-index
-      name: dsh-memory-map
+      name: dsh-memory-atlas
       config:
         autoIndex: true
         digestMode: agent

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * dsh-memory-map · 自检 CLI
+ * dsh-memory-atlas · 自检 CLI
  *
  *   npx dsh-memory-doctor
  *   DSH_MEMORY_DIR=/path/to/memory npx dsh-memory-doctor
