@@ -1,6 +1,9 @@
 # dsh-memory-atlas
 
-> 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的记忆**地图**。
+[![npm version](https://img.shields.io/npm/v/dsh-memory-atlas.svg)](https://www.npmjs.com/package/dsh-memory-atlas)
+[![license](https://img.shields.io/npm/l/dsh-memory-atlas.svg)](LICENSE)
+
+> 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的记忆**图册**——一张地图，不是正文仓库。
 > 一行一条指针：词 / 一句话 / 出处。它不存正文，只回答「这件事记在哪」。
 
 大多数"记忆插件"的做法是：把记得的东西全塞进系统提示。东西一多，上下文就爆；一旦压缩，理由先丢。
@@ -121,7 +124,25 @@
 | `@deepseek-ai/schemastery` | 可选 | 装了才有图形设置页；不装也能跑，全部走默认值 |
 | `dsh-chain` | 可选 | 只是兜底片段源；新装用内置会话档，不需要它 |
 
-### 方式一：本地目录（开发 / 自己用）
+### 方式一：从 npm 装（推荐）
+
+```bash
+pnpm add dsh-memory-atlas
+```
+
+> 如果你的 npm 客户端走的是淘宝镜像、而镜像还没同步到这个包，这次安装临时加 `--registry=https://registry.npmjs.org`。
+>
+> 包内已在 `package.json` 的 `dsh.patch` 里声明了 `cordis.patch.yml`，DSH 安装时会读它，不用手写 YAML。你 profile 里如果之前手写过 `memory-index` 条目，先把那份删掉，免得两处都插。
+
+### 方式二：从 GitHub 装（registry 同步不过去时）
+
+```bash
+pnpm add github:jinlingfang-lab/dsh-memory-atlas
+```
+
+DSH 同样读包内声明的补丁；profile 里若有旧的 `memory-index` 条目，也先删掉。
+
+### 方式三：本地目录（改代码 / 自己调试）
 
 ```bash
 cd ~/.dsh/plugins
@@ -149,22 +170,6 @@ git clone <你的仓库> dsh-memory-atlas
 
 > 注意必须用 `- insert:` 包一层，直接写 `- id:` 会被当成"覆盖已有条目"，启动时报
 > `patch: entry "memory-index" not found`。
-
-### 方式二：从 npm 装（推荐）
-
-```bash
-pnpm add dsh-memory-atlas
-```
-
-> 如果你的 npm 客户端走的是淘宝镜像、而镜像还没同步到这个包，这次安装临时加 `--registry=https://registry.npmjs.org`。
-
-### 方式三：从 GitHub 装（不依赖 registry）
-
-```bash
-pnpm add github:jinlingfang-lab/dsh-memory-atlas
-```
-
-然后把上面那段 `- insert:` 原样贴进 `cordis.patch.yml`，重启 DSH。插件清单变更不热加载。
 
 **升级后请完全退出 DSH 再新开一个会话。** 工具目录是会话级快照：已经在跑的会话还是旧参数表，
 `index_remove`、`event_digest(rescan)` 这些新工具不会补进去，容易误以为没装上。

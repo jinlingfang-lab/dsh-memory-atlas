@@ -1,6 +1,9 @@
 # dsh-memory-atlas
 
-> A **map** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) memory.
+[![npm version](https://img.shields.io/npm/v/dsh-memory-atlas.svg)](https://www.npmjs.com/package/dsh-memory-atlas)
+[![license](https://img.shields.io/npm/l/dsh-memory-atlas.svg)](LICENSE)
+
+> An **atlas** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) memory: a map, not a warehouse of prose.
 > One pointer per row: a word, a one-liner, and where the full record lives. It never stores the body — it only answers "where is this kept".
 
 Most memory plugins paste everything they remember into the system prompt. The prompt then blows up, and once it is compacted the reasons go first. This package takes the other path: **carry a few-dozen-row map every turn, and open the source only when you need the detail**.
@@ -89,7 +92,25 @@ Talking about "the index plugin" can produce three names — "index plugin", "in
 | `@deepseek-ai/schemastery` | optional | Needed only for the graphical settings form; without it everything runs on defaults |
 | `dsh-chain` | optional | Fallback fragment source only; a fresh install uses DSH's own session logs |
 
-### Local directory (development, or your own machine)
+### From npm (recommended)
+
+```bash
+pnpm add dsh-memory-atlas
+```
+
+> If your npm client points at a mirror (npmmirror and friends) that has not synced the package yet, add `--registry=https://registry.npmjs.org` for this one install.
+>
+> The package declares `cordis.patch.yml` under `dsh.patch` in `package.json`, so DSH reads it during install — no hand-written YAML needed. If your profile still carries a hand-written `memory-index` entry from an earlier version, delete that one first, or both get inserted.
+
+### From GitHub (when the registry lags)
+
+```bash
+pnpm add github:jinlingfang-lab/dsh-memory-atlas
+```
+
+DSH reads the bundled patch the same way; drop any stale hand-written `memory-index` entry from the profile first.
+
+### Local directory (editing code, debugging)
 
 ```bash
 cd ~/.dsh/plugins
@@ -116,22 +137,6 @@ Append this to the profile's `cordis.patch.yml`:
 ```
 
 > The `- insert:` wrapper is required. A bare `- id:` is read as an override of an existing entry and fails with `patch: entry "memory-index" not found`.
-
-### From npm (recommended)
-
-```bash
-pnpm add dsh-memory-atlas
-```
-
-> If your npm client points at a mirror (npmmirror and friends) that has not synced the package yet, add `--registry=https://registry.npmjs.org` for this one install.
-
-### From GitHub (no registry needed)
-
-```bash
-pnpm add github:jinlingfang-lab/dsh-memory-atlas
-```
-
-Then paste the same `- insert:` block into `cordis.patch.yml` and restart DSH. Plugin inventory changes are not hot-loaded.
 
 **After upgrading, quit DSH completely and start a new session.** The tool catalog is a per-session snapshot: a session that was already open keeps the old parameter list, so new tools such as `index_remove` or `event_digest(rescan)` will not appear there.
 
