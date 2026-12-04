@@ -117,13 +117,19 @@ Append this to the profile's `cordis.patch.yml`:
 
 > The `- insert:` wrapper is required. A bare `- id:` is read as an override of an existing entry and fails with `patch: entry "memory-index" not found`.
 
-### From GitHub (recommended)
+### From npm (recommended)
+
+```bash
+pnpm add dsh-memory-atlas
+```
+
+> If your npm client points at a mirror (npmmirror and friends) that has not synced the package yet, add `--registry=https://registry.npmjs.org` for this one install.
+
+### From GitHub (no registry needed)
 
 ```bash
 pnpm add github:jinlingfang-lab/dsh-memory-atlas
 ```
-
-> **Not published on npm yet**: `npm view dsh-memory-atlas` returns 404 right now, so `pnpm add dsh-memory-atlas` would fail. Use GitHub or the local-directory route above until the npm release lands.
 
 Then paste the same `- insert:` block into `cordis.patch.yml` and restart DSH. Plugin inventory changes are not hot-loaded.
 
@@ -134,7 +140,7 @@ Then paste the same `- insert:` block into `cordis.patch.yml` and restart DSH. P
 Do these in order; each step names what a failure looks like.
 
 1. **Restart and open a new session.** Do not verify in an old session — its tool table predates the install.
-2. **Check the plugin page**: sidebar → Plugins → 记忆图册. The title should carry a version (`v0.6.x`) and the component row should say running; opening the row should show the merge-policy form, which proves the browser half loaded too.
+2. **Check the plugin page**: sidebar → Plugins → 记忆图册. The title should carry a version (`v0.7.x`) and the component row should say running; opening the row should show the merge-policy form, which proves the browser half loaded too.
 3. **Call `memory_doctor` in the session.** Expect 12 checks and no `fail`. Look at four of them: Node version, memory directory writable, index file, JSONL integrity. On a fresh install the index check is a `warn` ("no index file yet") — that is normal.
 4. **Run it from a terminal**: `npx dsh-memory-doctor` (or `node ~/.dsh/profiles/desktop/node_modules/dsh-memory-atlas/bin/doctor.mjs`). Expect the same checks and `ok: true`.
 5. **Check what lands on disk**: have the model call `index_add` once ("index 'started using the memory atlas'"), then look for `~/.dsh/memory/index.md` and that row inside it; then ask what the injected map starts with — 「记忆索引」 should be there.

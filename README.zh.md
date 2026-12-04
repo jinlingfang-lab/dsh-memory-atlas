@@ -150,14 +150,19 @@ git clone <你的仓库> dsh-memory-atlas
 > 注意必须用 `- insert:` 包一层，直接写 `- id:` 会被当成"覆盖已有条目"，启动时报
 > `patch: entry "memory-index" not found`。
 
-### 方式二：从 GitHub 装（推荐）
+### 方式二：从 npm 装（推荐）
+
+```bash
+pnpm add dsh-memory-atlas
+```
+
+> 如果你的 npm 客户端走的是淘宝镜像、而镜像还没同步到这个包，这次安装临时加 `--registry=https://registry.npmjs.org`。
+
+### 方式三：从 GitHub 装（不依赖 registry）
 
 ```bash
 pnpm add github:jinlingfang-lab/dsh-memory-atlas
 ```
-
-> **这个包还没有发布到 npm**：`npm view dsh-memory-atlas` 目前是 404，所以 `pnpm add dsh-memory-atlas` 会失败。
-> 发布之后再补 npm 这一种装法；在那之前用 GitHub 或上面的本地目录。
 
 然后把上面那段 `- insert:` 原样贴进 `cordis.patch.yml`，重启 DSH。插件清单变更不热加载。
 
@@ -169,7 +174,7 @@ pnpm add github:jinlingfang-lab/dsh-memory-atlas
 按顺序做，每步都有明确的"不对时应看到什么"：
 
 1. **重启并新开会话**。别在旧会话里验收——旧会话的工具表还是安装前的。
-2. **看插件页**：侧栏「插件」→ 记忆图册，标题旁应有版本号（`v0.6.x`），组件行显示「运行中」；
+2. **看插件页**：侧栏「插件」→ 记忆图册，标题旁应有版本号（`v0.7.x`），组件行显示「运行中」；
    点组件行能打开并卡策略表单，说明浏览器半区也加载了。
 3. **在会话里调 `memory_doctor`**：应返回 12 项检查、没有 `fail`。重点看四项——`Node 版本`、`记忆目录可写`、`索引真身`、`JSONL 完整性`；第一次装 `索引真身` 是 `warn`（"还没有索引文件"）属于正常。
 4. **在终端跑一遍**：`npx dsh-memory-doctor`（或 `node ~/.dsh/profiles/desktop/node_modules/dsh-memory-atlas/bin/doctor.mjs`），应输出同样的检查，`ok: true`。
